@@ -11,13 +11,10 @@ public final class DocumentoConstants {
     public static final String PADRAO_DIGITOS = "[0-9]+";
     public static final String PADRAO_DIGITOS_IGUAIS = "(\\d)\\1+";
     public static final int CPF_TAMANHO = 11;
-    public static final int CNPJ_TAMANHO = 14;
     public static final int MODULO = 11;
     public static final int LIMITE_RESTO = 2;
     public static final int INDICE_INICIAL = 0;
     public static final int DIGITO_ZERO = 0;
-    public static final int DESLOCAMENTO_PRIMEIRO_DIGITO = 2;
-    public static final int DESLOCAMENTO_SEGUNDO_DIGITO = 1;
     public static final char CARACTERE_ZERO = '0';
     private static final int[] CPF_PESOS_PRIMEIRO = {10, 9, 8, 7, 6, 5, 4, 3, 2};
     private static final int[] CPF_PESOS_SEGUNDO = {11, 10, 9, 8, 7, 6, 5, 4, 3, 2};

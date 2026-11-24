@@ -8,9 +8,8 @@ public final class EmpresaConstants {
             "Informe um capital social igual ou maior que zero.";
     public static final String DATA_FUNDACAO_FUTURA =
             "Informe uma data de fundação que não seja futura.";
-    public static final String TELEFONE_NULO = "Informe telefones sem elementos nulos.";
+    public static final String TELEFONE_NULO = "Todos os telefones da lista devem ser informados.";
     public static final String TOSTRING_INICIO = "Empresa{";
-    public static final String TOSTRING_FIM = "}";
     public static final String TOSTRING_CNPJ = "cnpj=";
     public static final String TOSTRING_RAZAOSOCIAL = ", razaoSocial=";
     public static final String TOSTRING_CAPITALSOCIAL = ", capitalSocial=";
@@ -19,7 +18,6 @@ public final class EmpresaConstants {
     public static final String TOSTRING_TELEFONES = ", telefones=";
     public static final String TOSTRING_ATIVIDADES = ", atividades=";
     public static final String TOSTRING_ENDERECO = ", endereco=";
-    public static final String TOSTRING_AUDITORIA = ", auditoria=";
 
     private EmpresaConstants() {}
 }
