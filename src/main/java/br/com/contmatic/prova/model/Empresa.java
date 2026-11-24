@@ -1,6 +1,7 @@
 package br.com.contmatic.prova.model;
 
 import br.com.contmatic.prova.constants.EmpresaConstants;
+import br.com.contmatic.prova.constants.ComumConstants;
 import br.com.contmatic.prova.util.CnpjUtil;
 import br.com.contmatic.prova.util.ValidacaoUtil;
 
@@ -28,12 +29,16 @@ public class Empresa {
     }
 
     public void setCnpj(String cnpj) {
+        this.cnpj = validarENormalizarCnpj(cnpj);
+    }
+
+    private String validarENormalizarCnpj(String cnpj) {
         ValidacaoUtil.exigirTexto(cnpj, EmpresaConstants.CNPJ_OBRIGATORIO);
         String cnpjNormalizado = CnpjUtil.normalizarSeValido(cnpj);
         if (cnpjNormalizado == null) {
             throw new IllegalArgumentException(EmpresaConstants.CNPJ_INVALIDO);
         }
-        this.cnpj = cnpjNormalizado;
+        return cnpjNormalizado;
     }
 
     public String getRazaoSocial() {
@@ -139,9 +144,9 @@ public class Empresa {
                 .append(atividades)
                 .append(EmpresaConstants.TOSTRING_ENDERECO)
                 .append(endereco)
-                .append(EmpresaConstants.TOSTRING_AUDITORIA)
+                .append(ComumConstants.TOSTRING_AUDITORIA)
                 .append(auditoria)
-                .append(EmpresaConstants.TOSTRING_FIM)
+                .append(ComumConstants.TOSTRING_FIM)
                 .toString();
     }
 }

@@ -1,6 +1,7 @@
 package br.com.contmatic.prova.model;
 
 import br.com.contmatic.prova.constants.EnderecoConstants;
+import br.com.contmatic.prova.constants.ComumConstants;
 import br.com.contmatic.prova.util.ValidacaoUtil;
 
 import java.util.Locale;
@@ -28,7 +29,7 @@ public class Endereco {
     }
 
     public void setNumero(String numero) {
-        ValidacaoUtil.exigirTexto(numero, EnderecoConstants.NUMERO_OBRIGATORIO);
+        ValidacaoUtil.exigirTexto(numero, ComumConstants.NUMERO_OBRIGATORIO);
         this.numero = numero;
     }
 
@@ -46,11 +47,15 @@ public class Endereco {
     }
 
     public void setEstado(String estado) {
+        this.estado = validarENormalizarEstado(estado);
+    }
+
+    private String validarENormalizarEstado(String estado) {
         ValidacaoUtil.exigirTexto(estado, EnderecoConstants.ESTADO_OBRIGATORIO);
         String uf = estado.toUpperCase(Locale.ROOT);
         ValidacaoUtil.exigirFormato(
                 uf, EnderecoConstants.PADRAO_UF, EnderecoConstants.ESTADO_INVALIDO);
-        this.estado = uf;
+        return uf;
     }
 
     public String getCep() {
@@ -94,7 +99,7 @@ public class Endereco {
         return new StringBuilder(EnderecoConstants.TOSTRING_INICIO)
                 .append(EnderecoConstants.TOSTRING_LOGRADOURO)
                 .append(logradouro)
-                .append(EnderecoConstants.TOSTRING_NUMERO)
+                .append(ComumConstants.TOSTRING_NUMERO)
                 .append(numero)
                 .append(EnderecoConstants.TOSTRING_CIDADE)
                 .append(cidade)
@@ -102,9 +107,9 @@ public class Endereco {
                 .append(estado)
                 .append(EnderecoConstants.TOSTRING_CEP)
                 .append(cep)
-                .append(EnderecoConstants.TOSTRING_AUDITORIA)
+                .append(ComumConstants.TOSTRING_AUDITORIA)
                 .append(auditoria)
-                .append(EnderecoConstants.TOSTRING_FIM)
+                .append(ComumConstants.TOSTRING_FIM)
                 .toString();
     }
 }

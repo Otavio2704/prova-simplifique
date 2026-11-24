@@ -1,6 +1,7 @@
 package br.com.contmatic.prova.model;
 
 import br.com.contmatic.prova.constants.TelefoneConstants;
+import br.com.contmatic.prova.constants.ComumConstants;
 import br.com.contmatic.prova.util.ValidacaoUtil;
 
 import java.util.Objects;
@@ -26,7 +27,7 @@ public class Telefone {
     }
 
     public void setNumero(String numero) {
-        ValidacaoUtil.exigirTexto(numero, TelefoneConstants.NUMERO_OBRIGATORIO);
+        ValidacaoUtil.exigirTexto(numero, ComumConstants.NUMERO_OBRIGATORIO);
         ValidacaoUtil.exigirFormato(
                 numero, TelefoneConstants.PADRAO_NUMERO, TelefoneConstants.NUMERO_INVALIDO);
         this.numero = numero;
@@ -58,11 +59,11 @@ public class Telefone {
         return new StringBuilder(TelefoneConstants.TOSTRING_INICIO)
                 .append(TelefoneConstants.TOSTRING_DDD)
                 .append(ddd)
-                .append(TelefoneConstants.TOSTRING_NUMERO)
+                .append(ComumConstants.TOSTRING_NUMERO)
                 .append(numero)
-                .append(TelefoneConstants.TOSTRING_AUDITORIA)
+                .append(ComumConstants.TOSTRING_AUDITORIA)
                 .append(auditoria)
-                .append(TelefoneConstants.TOSTRING_FIM)
+                .append(ComumConstants.TOSTRING_FIM)
                 .toString();
     }
 }

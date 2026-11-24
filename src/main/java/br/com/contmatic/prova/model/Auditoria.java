@@ -1,6 +1,7 @@
 package br.com.contmatic.prova.model;
 
 import br.com.contmatic.prova.constants.AuditoriaConstants;
+import br.com.contmatic.prova.constants.ComumConstants;
 import br.com.contmatic.prova.util.ValidacaoUtil;
 
 import java.time.LocalDateTime;
@@ -77,7 +78,7 @@ public class Auditoria {
                 .append(alteradoPor)
                 .append(AuditoriaConstants.TOSTRING_DATAHORAALTERACAO)
                 .append(dataHoraAlteracao)
-                .append(AuditoriaConstants.TOSTRING_FIM)
+                .append(ComumConstants.TOSTRING_FIM)
                 .toString();
     }
 }
