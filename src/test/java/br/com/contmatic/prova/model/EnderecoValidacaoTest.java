@@ -15,7 +15,7 @@ class EnderecoValidacaoTest {
         objeto.setLogradouro("valor anterior");
         IllegalArgumentException erro =
                 assertThrows(IllegalArgumentException.class, () -> objeto.setLogradouro(valor));
-        assertEquals("Informe o logradouro.", erro.getMessage());
+        assertEquals("Informe o nome da rua, avenida ou outro local.", erro.getMessage());
         assertEquals("valor anterior", objeto.getLogradouro());
     }
 

@@ -108,7 +108,7 @@ class FormatosBrasileirosTest {
         lista.add(null);
         IllegalArgumentException erro =
                 assertThrows(IllegalArgumentException.class, () -> empresa.setTelefones(lista));
-        assertEquals("Informe telefones sem elementos nulos.", erro.getMessage());
+        assertEquals("Todos os telefones da lista devem ser informados.", erro.getMessage());
         assertEquals(List.of(telefone), empresa.getTelefones());
     }
 }
