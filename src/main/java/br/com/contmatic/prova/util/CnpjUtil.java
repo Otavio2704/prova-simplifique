@@ -12,10 +12,13 @@ public final class CnpjUtil {
         if (valor == null || !valor.matches(DocumentoConstants.PADRAO_CNPJ)) {
             return null;
         }
+        return removerPontuacao(valor).toUpperCase(Locale.ROOT);
+    }
+
+    private static String removerPontuacao(String valor) {
         return valor.replace(DocumentoConstants.PONTO, DocumentoConstants.VAZIO)
                 .replace(DocumentoConstants.BARRA, DocumentoConstants.VAZIO)
-                .replace(DocumentoConstants.HIFEN, DocumentoConstants.VAZIO)
-                .toUpperCase(Locale.ROOT);
+                .replace(DocumentoConstants.HIFEN, DocumentoConstants.VAZIO);
     }
 
     public static boolean valido(String valor) {
@@ -34,18 +37,7 @@ public final class CnpjUtil {
     }
 
     private static boolean temDigitosValidos(String cnpj) {
-        int primeiro = DigitoVerificadorUtil.calcular(cnpj, DocumentoConstants.cnpjPesosPrimeiro());
-        int segundo = DigitoVerificadorUtil.calcular(cnpj, DocumentoConstants.cnpjPesosSegundo());
-        int primeiroInformado =
-                cnpj.charAt(
-                                DocumentoConstants.CNPJ_TAMANHO
-                                        - DocumentoConstants.DESLOCAMENTO_PRIMEIRO_DIGITO)
-                        - DocumentoConstants.CARACTERE_ZERO;
-        int segundoInformado =
-                cnpj.charAt(
-                                DocumentoConstants.CNPJ_TAMANHO
-                                        - DocumentoConstants.DESLOCAMENTO_SEGUNDO_DIGITO)
-                        - DocumentoConstants.CARACTERE_ZERO;
-        return primeiro == primeiroInformado && segundo == segundoInformado;
+        return DigitoVerificadorUtil.temDigitosValidos(
+                cnpj, DocumentoConstants.cnpjPesosPrimeiro(), DocumentoConstants.cnpjPesosSegundo());
     }
 }

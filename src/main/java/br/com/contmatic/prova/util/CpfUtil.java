@@ -17,18 +17,7 @@ public final class CpfUtil {
     }
 
     private static boolean temDigitosValidos(String valor) {
-        int primeiro = DigitoVerificadorUtil.calcular(valor, DocumentoConstants.cpfPesosPrimeiro());
-        int segundo = DigitoVerificadorUtil.calcular(valor, DocumentoConstants.cpfPesosSegundo());
-        int primeiroInformado =
-                valor.charAt(
-                                DocumentoConstants.CPF_TAMANHO
-                                        - DocumentoConstants.DESLOCAMENTO_PRIMEIRO_DIGITO)
-                        - DocumentoConstants.CARACTERE_ZERO;
-        int segundoInformado =
-                valor.charAt(
-                                DocumentoConstants.CPF_TAMANHO
-                                        - DocumentoConstants.DESLOCAMENTO_SEGUNDO_DIGITO)
-                        - DocumentoConstants.CARACTERE_ZERO;
-        return primeiro == primeiroInformado && segundo == segundoInformado;
+        return DigitoVerificadorUtil.temDigitosValidos(
+                valor, DocumentoConstants.cpfPesosPrimeiro(), DocumentoConstants.cpfPesosSegundo());
     }
 }
