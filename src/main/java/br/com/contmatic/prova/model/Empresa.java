@@ -33,13 +33,13 @@ import static br.com.contmatic.prova.util.ValidacaoUtil.validarMaiorOuIgualQue;
 import static br.com.contmatic.prova.util.ValidacaoUtil.validarNaoNulo;
 import static br.com.contmatic.prova.util.ValidacaoUtil.validarTextoObrigatorio;
 import static java.math.BigDecimal.ZERO;
+import java.util.Objects;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 public class Empresa extends Auditoria {
@@ -57,17 +57,10 @@ public class Empresa extends Auditoria {
     }
 
     public void setCnpj(String cnpj) {
-        validarCnpjInformado(cnpj);
-        this.cnpj = normalizarCnpj(cnpj);
-    }
-
-    private void validarCnpjInformado(String cnpj) {
         validarTextoObrigatorio(cnpj, cnpjObrigatorio());
-        validarNaoNulo(normalizarCnpjValido(cnpj), cnpjInvalido());
-    }
-
-    private String normalizarCnpj(String cnpj) {
-        return normalizarCnpjValido(cnpj);
+        String normalizado = normalizarCnpjValido(cnpj);
+        validarNaoNulo(normalizado, cnpjInvalido());
+        this.cnpj = normalizado;
     }
 
     public String getRazaoSocial() {

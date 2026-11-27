@@ -20,12 +20,12 @@ final class DigitoVerificadorUtil {
     }
 
     private static boolean digitoConfere(String valor, int[] pesos) {
-        int digitoCalculado = calcular(valor, pesos);
+        int digitoCalculado = calcularDigitoVerificador(valor, pesos);
         int digitoInformado = valor.charAt(pesos.length) - CARACTERE_ZERO;
         return saoIguais(digitoCalculado, digitoInformado);
     }
 
-    static int calcular(String valor, int[] pesos) {
+    static int calcularDigitoVerificador(String valor, int[] pesos) {
         int soma = somarProdutos(valor, pesos);
         return calcularDigito(soma);
     }

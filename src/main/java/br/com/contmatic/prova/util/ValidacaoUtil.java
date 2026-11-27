@@ -30,7 +30,7 @@ public final class ValidacaoUtil {
     }
 
     public static boolean ehMaiorOuIgualQue(BigDecimal valor, BigDecimal limite) {
-        return ehMaiorQue(valor, limite) || (naoEstaNulo(valor) && naoEstaNulo(limite) && valor.compareTo(limite) == VALOR_ZERO);
+        return naoEstaNulo(valor) && naoEstaNulo(limite) && valor.compareTo(limite) >= VALOR_ZERO;
     }
 
     public static boolean ehMaiorQue(int valor, int limite) {

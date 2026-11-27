@@ -13,8 +13,8 @@ import static br.com.contmatic.prova.util.ValidacaoUtil.estaNulo;
 import static br.com.contmatic.prova.util.ValidacaoUtil.saoIguais;
 import static br.com.contmatic.prova.util.ValidacaoUtil.validarFormato;
 import static br.com.contmatic.prova.util.ValidacaoUtil.validarTextoObrigatorio;
+import static java.util.Objects.hash;
 
-import java.util.Objects;
 
 public class Telefone extends Auditoria {
     private String ddd;
@@ -65,7 +65,7 @@ public class Telefone extends Auditoria {
 
     @Override
     public int hashCode() {
-        return Objects.hash(ddd, numero);
+        return hash(ddd, numero);
     }
 
     @Override

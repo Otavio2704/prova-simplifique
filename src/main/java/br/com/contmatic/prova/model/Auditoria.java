@@ -17,9 +17,9 @@ import static br.com.contmatic.prova.util.ValidacaoUtil.saoIguais;
 import static br.com.contmatic.prova.util.ValidacaoUtil.validarDatasEmOrdem;
 import static br.com.contmatic.prova.util.ValidacaoUtil.validarNaoNulo;
 import static br.com.contmatic.prova.util.ValidacaoUtil.validarTextoObrigatorio;
+import static java.util.Objects.hash;
 
 import java.time.LocalDateTime;
-import java.util.Objects;
 
 public class Auditoria {
     private String criadoPor;
@@ -107,7 +107,7 @@ public class Auditoria {
 
     @Override
     public int hashCode() {
-        return Objects.hash(criadoPor, dataHoraCriacao, alteradoPor, dataHoraAlteracao);
+        return hash(criadoPor, dataHoraCriacao, alteradoPor, dataHoraAlteracao);
     }
 
     @Override

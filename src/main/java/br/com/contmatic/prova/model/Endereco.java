@@ -19,9 +19,9 @@ import static br.com.contmatic.prova.util.ValidacaoUtil.estaNulo;
 import static br.com.contmatic.prova.util.ValidacaoUtil.saoIguais;
 import static br.com.contmatic.prova.util.ValidacaoUtil.validarFormato;
 import static br.com.contmatic.prova.util.ValidacaoUtil.validarTextoObrigatorio;
+import static java.util.Objects.hash;
 
 import java.util.Locale;
-import java.util.Objects;
 
 public class Endereco extends Auditoria {
     private String logradouro;
@@ -107,7 +107,7 @@ public class Endereco extends Auditoria {
 
     @Override
     public int hashCode() {
-        return Objects.hash(logradouro, numero, cidade, estado, cep);
+        return hash(logradouro, numero, cidade, estado, cep);
     }
 
     @Override
