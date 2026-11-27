@@ -42,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import br.com.contmatic.prova.constants.AuditoriaConstants;
 import br.com.contmatic.prova.constants.ComumConstants;
@@ -64,16 +65,25 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.ArgumentsProvider;
+import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -133,6 +143,18 @@ public class AuditoriaTest {
         assertAll(() -> assertEquals(mensagemEsperada, erro.getMessage()), () -> assertEquals(valorAnterior, leitor.get()));
     }
 
+    private void assertDiferemPorAtributo(Consumer<Auditoria> mutarParcial, Consumer<Auditoria> mutarCompleto) {
+        Auditoria original = new Auditoria();
+        Auditoria diferente = new Auditoria();
+        mutarParcial.accept(diferente);
+        assertNotEquals(original, diferente);
+        assertNotEquals(diferente, original);
+        Auditoria completo = criarAuditoriaCompleta();
+        Auditoria alterado = criarAuditoriaCompleta();
+        mutarCompleto.accept(alterado);
+        assertNotEquals(completo, alterado);
+    }
+
     @Nested
     @DisplayName("Armazenamento e Herança")
     class ArmazenamentoEHeranca {
@@ -140,27 +162,77 @@ public class AuditoriaTest {
         @Order(1)
         @Tag("model")
         @Timeout(2)
-        void deve_armazenar_e_atualizar_todos_os_campos_de_auditoria() {
+        void deve_armazenar_todos_os_campos_de_auditoria() {
             auditoria.setCriadoPor("Ana");
             auditoria.setAlteradoPor("Bia");
             auditoria.setDataHoraCriacao(dataBase);
             auditoria.setDataHoraAlteracao(dataBase.plusMinutes(5));
+            assertAll(() -> assertThat(auditoria.getCriadoPor(), is("Ana")), () -> assertThat(auditoria.getAlteradoPor(), equalTo("Bia")), () -> assertEquals(dataBase, auditoria.getDataHoraCriacao()), () -> assertEquals(dataBase.plusMinutes(5), auditoria.getDataHoraAlteracao()));
+        }
+
+        @Test
+        @Tag("model")
+        void deve_atualizar_dados_de_alteracao() {
+            auditoria.setAlteradoPor("Bia");
+            auditoria.setDataHoraAlteracao(dataBase.plusMinutes(5));
             auditoria.setAlteradoPor("Carlos");
             auditoria.setDataHoraAlteracao(dataBase.plusDays(1));
-            assertAll(() -> assertThat(auditoria.getCriadoPor(), is("Ana")), () -> assertThat(auditoria.getAlteradoPor(), equalTo("Carlos")), () -> assertEquals(dataBase, auditoria.getDataHoraCriacao()), () -> assertEquals(dataBase.plusDays(1), auditoria.getDataHoraAlteracao()));
+            assertAll(() -> assertThat(auditoria.getAlteradoPor(), equalTo("Carlos")), () -> assertEquals(dataBase.plusDays(1), auditoria.getDataHoraAlteracao()));
         }
 
         @TestFactory
         @DisplayName("Todas as models devem herdar de Auditoria e aplicar suas validações")
-        Stream<DynamicTest> todas_as_models_devem_estender_auditoria() {
-            return Stream.of(new Empresa(), new Endereco(), new Telefone()).map(modelo -> dynamicTest(modelo.getClass().getSimpleName() + " herda Auditoria", () -> {
-                assertTrue(modelo instanceof Auditoria);
+        Stream<DynamicTest> a_auditoria_eh_herdada_por_todas_as_models() {
+            return Stream.of(new Empresa(), new Endereco(), new Telefone()).flatMap(modelo -> Stream.of(herdaAuditoria(modelo), armazenaCamposDeTexto(modelo), armazenaDatasDeAuditoria(modelo), incluiCamposDeAuditoriaNoToString(modelo), rejeitaCriadoPorEmBranco(modelo), rejeitaAlteradoPorNulo(modelo), rejeitaDataHoraCriacaoNula(modelo), rejeitaAlteracaoAnteriorACriacao(modelo)));
+        }
+
+        private DynamicTest herdaAuditoria(Auditoria modelo) {
+            return dynamicTest(modelo.getClass().getSimpleName() + " herda de Auditoria", () -> assertTrue(modelo instanceof Auditoria));
+        }
+
+        private DynamicTest armazenaCamposDeTexto(Auditoria modelo) {
+            return dynamicTest(modelo.getClass().getSimpleName() + " armazena criadoPor e alteradoPor", () -> {
                 modelo.setCriadoPor("Sistema");
-                modelo.setDataHoraCriacao(dataBase);
                 modelo.setAlteradoPor("Admin");
+                assertAll(() -> assertEquals("Sistema", modelo.getCriadoPor()), () -> assertEquals("Admin", modelo.getAlteradoPor()));
+            });
+        }
+
+        private DynamicTest armazenaDatasDeAuditoria(Auditoria modelo) {
+            return dynamicTest(modelo.getClass().getSimpleName() + " armazena datas de auditoria", () -> {
+                modelo.setDataHoraCriacao(dataBase);
                 modelo.setDataHoraAlteracao(dataBase.plusDays(1));
-                assertAll(() -> assertEquals("Sistema", modelo.getCriadoPor()), () -> assertEquals("Admin", modelo.getAlteradoPor()), () -> assertThat(modelo.toString(), containsString("criadoPor=Sistema")), () -> assertThat(modelo.toString(), containsString("alteradoPor=Admin")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> modelo.setCriadoPor(" ")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> modelo.setAlteradoPor(null)), () -> assertThrowsExactly(IllegalArgumentException.class, () -> modelo.setDataHoraCriacao(null)), () -> assertThrowsExactly(IllegalArgumentException.class, () -> modelo.setDataHoraAlteracao(dataBase.minusSeconds(1))));
-            }));
+                assertAll(() -> assertEquals(dataBase, modelo.getDataHoraCriacao()), () -> assertEquals(dataBase.plusDays(1), modelo.getDataHoraAlteracao()));
+            });
+        }
+
+        private DynamicTest incluiCamposDeAuditoriaNoToString(Auditoria modelo) {
+            return dynamicTest(modelo.getClass().getSimpleName() + " inclui campos de auditoria no toString", () -> {
+                modelo.setCriadoPor("Sistema");
+                modelo.setAlteradoPor("Admin");
+                String texto = modelo.toString();
+                assertAll(() -> assertThat(texto, containsString("criadoPor=Sistema")), () -> assertThat(texto, containsString("alteradoPor=Admin")));
+            });
+        }
+
+        private DynamicTest rejeitaCriadoPorEmBranco(Auditoria modelo) {
+            return dynamicTest(modelo.getClass().getSimpleName() + " rejeita criadoPor em branco", () -> assertThrowsExactly(IllegalArgumentException.class, () -> modelo.setCriadoPor(" ")));
+        }
+
+        private DynamicTest rejeitaAlteradoPorNulo(Auditoria modelo) {
+            return dynamicTest(modelo.getClass().getSimpleName() + " rejeita alteradoPor nulo", () -> assertThrowsExactly(IllegalArgumentException.class, () -> modelo.setAlteradoPor(null)));
+        }
+
+        private DynamicTest rejeitaDataHoraCriacaoNula(Auditoria modelo) {
+            return dynamicTest(modelo.getClass().getSimpleName() + " rejeita dataHoraCriacao nula", () -> assertThrowsExactly(IllegalArgumentException.class, () -> modelo.setDataHoraCriacao(null)));
+        }
+
+        private DynamicTest rejeitaAlteracaoAnteriorACriacao(Auditoria modelo) {
+            return dynamicTest(modelo.getClass().getSimpleName() + " rejeita alteração anterior à criação", () -> {
+                modelo.setDataHoraCriacao(dataBase);
+                modelo.setDataHoraAlteracao(dataBase.plusDays(1));
+                assertThrowsExactly(IllegalArgumentException.class, () -> modelo.setDataHoraAlteracao(dataBase.minusSeconds(1)));
+            });
         }
     }
 
@@ -227,30 +299,39 @@ public class AuditoriaTest {
     @DisplayName("Contrato de Igualdade e ToString")
     class ContratoIgualdadeEToString {
         @Test
-        void deve_respeitar_reflexividade_simetria_transitividade_e_hashcode() {
+        void deve_respeitar_contrato_de_igualdade() {
             Auditoria a = criarAuditoriaCompleta();
             Auditoria b = criarAuditoriaCompleta();
             Auditoria c = criarAuditoriaCompleta();
-            assertAll(() -> assertTrue(a.equals(a)), () -> assertEquals(a, b), () -> assertEquals(b, a), () -> assertEquals(b, c), () -> assertEquals(a, c), () -> assertEquals(a.hashCode(), b.hashCode()), () -> assertEquals(b.hashCode(), c.hashCode()), () -> assertFalse(a.equals(null)), () -> assertFalse(a.equals(new Empresa())));
+            assertAll(() -> assertTrue(a.equals(a)), () -> assertEquals(a, b), () -> assertEquals(b, a), () -> assertEquals(b, c), () -> assertEquals(a, c), () -> assertFalse(a.equals(null)), () -> assertFalse(a.equals(new Empresa())));
         }
 
         @Test
-        void deve_comparar_cada_atributo_da_auditoria() {
-            List<Consumer<Auditoria>> alteracoes = List.of(a -> a.setCriadoPor("Ana"), a -> a.setDataHoraCriacao(dataBase), a -> a.setAlteradoPor("Bia"), a -> a.setDataHoraAlteracao(dataBase.plusHours(1)));
-            for (Consumer<Auditoria> alterar : alteracoes) {
-                Auditoria original = new Auditoria();
-                Auditoria diferente = new Auditoria();
-                alterar.accept(diferente);
-                assertNotEquals(original, diferente);
-                assertNotEquals(diferente, original);
-            }
-            List<Consumer<Auditoria>> mutacoesCompletas = List.of(a -> a.setCriadoPor("Outro"), a -> a.setDataHoraCriacao(dataBase.minusHours(1)), a -> a.setAlteradoPor("Outra"), a -> a.setDataHoraAlteracao(dataBase.plusHours(5)));
-            for (Consumer<Auditoria> mutar : mutacoesCompletas) {
-                Auditoria completo = criarAuditoriaCompleta();
-                Auditoria alterado = criarAuditoriaCompleta();
-                mutar.accept(alterado);
-                assertNotEquals(completo, alterado);
-            }
+        void deve_possuir_hashcode_consistente_com_igualdade() {
+            Auditoria a = criarAuditoriaCompleta();
+            Auditoria b = criarAuditoriaCompleta();
+            Auditoria c = criarAuditoriaCompleta();
+            assertAll(() -> assertEquals(a.hashCode(), b.hashCode()), () -> assertEquals(b.hashCode(), c.hashCode()));
+        }
+
+        @Test
+        void deve_diferenciar_por_criado_por() {
+            assertDiferemPorAtributo(a -> a.setCriadoPor("Ana"), a -> a.setCriadoPor("Outro"));
+        }
+
+        @Test
+        void deve_diferenciar_por_data_hora_criacao() {
+            assertDiferemPorAtributo(a -> a.setDataHoraCriacao(dataBase), a -> a.setDataHoraCriacao(dataBase.minusHours(1)));
+        }
+
+        @Test
+        void deve_diferenciar_por_alterado_por() {
+            assertDiferemPorAtributo(a -> a.setAlteradoPor("Bia"), a -> a.setAlteradoPor("Outra"));
+        }
+
+        @Test
+        void deve_diferenciar_por_data_hora_alteracao() {
+            assertDiferemPorAtributo(a -> a.setDataHoraAlteracao(dataBase.plusHours(1)), a -> a.setDataHoraAlteracao(dataBase.plusHours(5)));
         }
 
         @Test
@@ -266,27 +347,202 @@ public class AuditoriaTest {
     class UtilitariosEClassesDeApoio {
         @Test
         @EnabledOnOs({OS.LINUX, OS.WINDOWS, OS.MAC})
-        void deve_validar_metodos_baseados_em_objects_e_comparacoes() {
+        void deve_interpretar_valores_nulos_com_objects() {
             assumeTrue(naoEstaNulo(dataBase));
-            assertAll(() -> assertTrue(estaNulo(null)), () -> assertFalse(estaNulo("x")), () -> assertTrue(naoEstaNulo("x")), () -> assertFalse(naoEstaNulo(null)), () -> assertTrue(saoIguais("a", "a")), () -> assertTrue(saoIguais(null, null)), () -> assertFalse(saoIguais("a", null)), () -> assertFalse(saoIguais("a", "b")), () -> assertTrue(ehMaiorQue(TEN, ONE)), () -> assertFalse(ehMaiorQue(ONE, ONE)), () -> assertFalse(ehMaiorQue(ONE, TEN)), () -> assertFalse(ehMaiorQue(null, ONE)), () -> assertFalse(ehMaiorQue(ONE, null)), () -> assertTrue(ehMaiorOuIgualQue(TEN, ONE)), () -> assertTrue(ehMaiorOuIgualQue(ONE, ONE)), () -> assertFalse(ehMaiorOuIgualQue(ZERO, ONE)), () -> assertFalse(ehMaiorOuIgualQue(null, ONE)), () -> assertFalse(ehMaiorOuIgualQue(ONE, null)));
+            assertAll(() -> assertTrue(estaNulo(null)), () -> assertFalse(estaNulo("x")), () -> assertTrue(naoEstaNulo("x")), () -> assertFalse(naoEstaNulo(null)));
+        }
+
+        @Test
+        @EnabledOnOs({OS.LINUX, OS.WINDOWS, OS.MAC})
+        void deve_comparar_igualdades_com_objects() {
+            assertAll(() -> assertTrue(saoIguais("a", "a")), () -> assertTrue(saoIguais(null, null)), () -> assertFalse(saoIguais("a", null)), () -> assertFalse(saoIguais("a", "b")));
+        }
+
+        @Test
+        @EnabledOnOs({OS.LINUX, OS.WINDOWS, OS.MAC})
+        void deve_comparar_maior_que_decimal() {
+            assertAll(() -> assertTrue(ehMaiorQue(TEN, ONE)), () -> assertFalse(ehMaiorQue(ONE, ONE)), () -> assertFalse(ehMaiorQue(ONE, TEN)), () -> assertFalse(ehMaiorQue(null, ONE)), () -> assertFalse(ehMaiorQue(ONE, null)));
+        }
+
+        @Test
+        @EnabledOnOs({OS.LINUX, OS.WINDOWS, OS.MAC})
+        void deve_comparar_maior_ou_igual_que_decimal() {
+            assertAll(() -> assertTrue(ehMaiorOuIgualQue(TEN, ONE)), () -> assertTrue(ehMaiorOuIgualQue(ONE, ONE)), () -> assertFalse(ehMaiorOuIgualQue(ZERO, ONE)), () -> assertFalse(ehMaiorOuIgualQue(null, ONE)), () -> assertFalse(ehMaiorOuIgualQue(ONE, null)));
         }
 
         @ParameterizedTest
         @CsvSource({"10,5", "2,1", "100,0", "1,-1"})
-        void deve_validar_maior_que_com_inteiros_e_decimais(int maior, int menor) {
-            assertAll(() -> assertDoesNotThrow(() -> validarMaiorQue(maior, menor, "erro")), () -> assertDoesNotThrow(() -> validarMaiorQue(BigDecimal.valueOf(maior), BigDecimal.valueOf(menor), "erro")), () -> assertDoesNotThrow(() -> validarMaiorOuIgualQue(BigDecimal.valueOf(maior), BigDecimal.valueOf(maior), "erro")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(menor, maior, "menor")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(maior, maior, "igual")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(BigDecimal.valueOf(menor), BigDecimal.valueOf(maior), "decimal")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorOuIgualQue(BigDecimal.valueOf(menor), BigDecimal.valueOf(maior), "decimal")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(null, ZERO, "nulo")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorOuIgualQue(null, ZERO, "nulo")));
+        void deve_aceitar_maior_que_inteiro(int maior, int menor) {
+            assertDoesNotThrow(() -> validarMaiorQue(maior, menor, "erro"));
+        }
+
+        @ParameterizedTest
+        @CsvSource({"10,5", "2,1", "100,0", "1,-1"})
+        void deve_aceitar_maior_que_decimal(int maior, int menor) {
+            assertDoesNotThrow(() -> validarMaiorQue(BigDecimal.valueOf(maior), BigDecimal.valueOf(menor), "erro"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {10, 2, 100, 1})
+        void deve_aceitar_maior_ou_igual_decimal_quando_igual(int maior) {
+            assertDoesNotThrow(() -> validarMaiorOuIgualQue(BigDecimal.valueOf(maior), BigDecimal.valueOf(maior), "erro"));
+        }
+
+        @ParameterizedTest
+        @CsvSource({"10,5", "2,1", "100,0", "1,-1"})
+        void deve_rejeitar_maior_que_inteiro_quando_menor(int maior, int menor) {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(menor, maior, "menor"));
+        }
+
+        @ParameterizedTest
+        @CsvSource({"10,5", "2,1", "100,0", "1,-1"})
+        void deve_rejeitar_maior_que_inteiro_quando_igual(int maior, int menor) {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(maior, maior, "igual"));
+        }
+
+        @ParameterizedTest
+        @CsvSource({"10,5", "2,1", "100,0", "1,-1"})
+        void deve_rejeitar_maior_que_decimal_quando_menor(int maior, int menor) {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(BigDecimal.valueOf(menor), BigDecimal.valueOf(maior), "decimal"));
+        }
+
+        @ParameterizedTest
+        @CsvSource({"10,5", "2,1", "100,0", "1,-1"})
+        void deve_rejeitar_maior_ou_igual_decimal_quando_menor(int maior, int menor) {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorOuIgualQue(BigDecimal.valueOf(menor), BigDecimal.valueOf(maior), "decimal"));
         }
 
         @Test
-        void deve_validar_igualdade_texto_colecao_formato_e_datas() {
+        void deve_rejeitar_maior_que_decimal_quando_valor_nulo() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(null, ZERO, "nulo"));
+        }
+
+        @Test
+        void deve_rejeitar_maior_ou_igual_decimal_quando_valor_nulo() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorOuIgualQue(null, ZERO, "nulo"));
+        }
+
+        @Test
+        void deve_rejeitar_maior_que_decimal_quando_limite_nulo() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(TEN, null, "lim"));
+        }
+
+        @Test
+        void deve_aceitar_igualdade_quando_valores_sao_iguais() {
+            assertDoesNotThrow(() -> validarIguais("abc", "abc", "dif"));
+            assertDoesNotThrow(() -> validarIguais(null, null, "dif"));
+        }
+
+        @Test
+        void deve_rejeitar_igualdade_quando_valores_diferem() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarIguais("abc", "xyz", "dif"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarIguais("abc", null, "dif"));
+        }
+
+        @Test
+        void deve_aceitar_nao_nulo_quando_valor_presente() {
+            assertDoesNotThrow(() -> validarNaoNulo("ok", "nulo"));
+        }
+
+        @Test
+        void deve_rejeitar_nao_nulo_quando_valor_nulo() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarNaoNulo(null, "nulo"));
+        }
+
+        @Test
+        void deve_aceitar_texto_nao_vazio_quando_preenchido() {
+            assertDoesNotThrow(() -> validarTextoNaoVazio("ok", "vazio"));
+        }
+
+        @Test
+        void deve_rejeitar_texto_nao_vazio_quando_nulo_ou_vazio() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoVazio(null, "vazio"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoVazio("", "vazio"));
+        }
+
+        @Test
+        void deve_aceitar_texto_nao_em_branco_quando_preenchido() {
+            assertDoesNotThrow(() -> validarTextoNaoEmBranco("ok", "branco"));
+        }
+
+        @Test
+        void deve_rejeitar_texto_nao_em_branco_quando_nulo_vazio_ou_branco() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoEmBranco(null, "branco"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoEmBranco("", "branco"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoEmBranco(" ", "branco"));
+        }
+
+        @Test
+        void deve_aceitar_texto_obrigatorio_quando_preenchido() {
+            assertDoesNotThrow(() -> validarTextoObrigatorio("ok", "obrig"));
+        }
+
+        @Test
+        void deve_aceitar_colecao_nao_vazia_quando_preenchida() {
+            assertDoesNotThrow(() -> validarColecaoNaoVazia(List.of("a"), "lista"));
+        }
+
+        @Test
+        void deve_rejeitar_colecao_vazia_ou_nula() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarColecaoNaoVazia(null, "lista"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarColecaoNaoVazia(List.of(), "lista"));
+        }
+
+        @Test
+        void deve_aceitar_elementos_nao_nulos_quando_validos() {
+            assertDoesNotThrow(() -> validarElementosNaoNulos(List.of("a"), "elem"));
+        }
+
+        @Test
+        void deve_rejeitar_elementos_nulos_na_colecao() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarElementosNaoNulos(null, "elem"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarElementosNaoNulos(Arrays.asList("a", null), "elem"));
+        }
+
+        @Test
+        void deve_aceitar_formato_quando_valido() {
+            assertDoesNotThrow(() -> validarFormato("12", "[0-9]{2}", "fmt"));
+        }
+
+        @Test
+        void deve_rejeitar_formato_quando_invalido() {
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarFormato(null, "[0-9]{2}", "fmt"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarFormato("", "[0-9]{2}", "fmt"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarFormato(" ", "[0-9]{2}", "fmt"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarFormato("1a", "[0-9]{2}", "fmt"));
+        }
+
+        @Test
+        void deve_aceitar_data_nao_futura_quando_valida() {
             LocalDate hoje = LocalDate.of(2025, 1, 10);
-            assertAll(() -> assertDoesNotThrow(() -> validarIguais("abc", "abc", "dif")), () -> assertDoesNotThrow(() -> validarIguais(null, null, "dif")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarIguais("abc", "xyz", "dif")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarIguais("abc", null, "dif")), () -> assertDoesNotThrow(() -> validarNaoNulo("ok", "nulo")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarNaoNulo(null, "nulo")), () -> assertDoesNotThrow(() -> validarTextoNaoVazio("ok", "vazio")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoVazio(null, "vazio")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoVazio("", "vazio")), () -> assertDoesNotThrow(() -> validarTextoNaoEmBranco("ok", "branco")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoEmBranco(null, "branco")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoEmBranco("", "branco")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoNaoEmBranco(" ", "branco")), () -> assertDoesNotThrow(() -> validarTextoObrigatorio("ok", "obrig")), () -> assertDoesNotThrow(() -> validarColecaoNaoVazia(List.of("a"), "lista")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarColecaoNaoVazia(null, "lista")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarColecaoNaoVazia(List.of(), "lista")), () -> assertDoesNotThrow(() -> validarElementosNaoNulos(List.of("a"), "elem")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarElementosNaoNulos(null, "elem")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarElementosNaoNulos(Arrays.asList("a", null), "elem")), () -> assertDoesNotThrow(() -> validarFormato("12", "[0-9]{2}", "fmt")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarFormato(null, "[0-9]{2}", "fmt")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarFormato("", "[0-9]{2}", "fmt")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarFormato(" ", "[0-9]{2}", "fmt")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarFormato("1a", "[0-9]{2}", "fmt")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarMaiorQue(TEN, null, "lim")), () -> assertDoesNotThrow(() -> validarDataNaoFutura(LocalDate.MIN, hoje, "data")), () -> assertDoesNotThrow(() -> validarDataNaoFutura(hoje.minusDays(1), hoje, "data")), () -> assertDoesNotThrow(() -> validarDataNaoFutura(hoje, hoje, "data")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarDataNaoFutura(null, hoje, "data")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarDataNaoFutura(hoje.plusDays(1), hoje, "data")), () -> assertThrowsExactly(IllegalArgumentException.class, () -> validarDataNaoFutura(LocalDate.MAX, hoje, "data")), () -> assertDoesNotThrow(() -> validarDatasEmOrdem(null, dataBase, "ordem")), () -> assertDoesNotThrow(() -> validarDatasEmOrdem(dataBase, null, "ordem")));
+            assertDoesNotThrow(() -> validarDataNaoFutura(LocalDate.MIN, hoje, "data"));
+            assertDoesNotThrow(() -> validarDataNaoFutura(hoje.minusDays(1), hoje, "data"));
+            assertDoesNotThrow(() -> validarDataNaoFutura(hoje, hoje, "data"));
+        }
+
+        @Test
+        void deve_rejeitar_data_futura() {
+            LocalDate hoje = LocalDate.of(2025, 1, 10);
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarDataNaoFutura(hoje.plusDays(1), hoje, "data"));
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarDataNaoFutura(LocalDate.MAX, hoje, "data"));
+        }
+
+        @Test
+        void deve_rejeitar_data_nao_futura_nula() {
+            LocalDate hoje = LocalDate.of(2025, 1, 10);
+            assertThrowsExactly(IllegalArgumentException.class, () -> validarDataNaoFutura(null, hoje, "data"));
+        }
+
+        @Test
+        void deve_aceitar_datas_em_ordem_com_valor_nulo() {
+            assertDoesNotThrow(() -> validarDatasEmOrdem(null, dataBase, "ordem"));
+            assertDoesNotThrow(() -> validarDatasEmOrdem(dataBase, null, "ordem"));
         }
 
         @ParameterizedTest
         @NullSource
         @ValueSource(strings = {"", " ", "\t"})
-        void deve_rejeitar_nulos_vazios_e_brancos_em_validar_texto_obrigatorio(String valor) {
+        void deve_rejeitar_textos_invalidos_no_texto_obrigatorio(String valor) {
             IllegalArgumentException erro = assertThrowsExactly(IllegalArgumentException.class, () -> validarTextoObrigatorio(valor, "texto obrigatório"));
             assertEquals("texto obrigatório", erro.getMessage());
         }
@@ -340,6 +596,48 @@ public class AuditoriaTest {
             assertAll(() -> assertFalse(CnpjUtil.ehCnpjValido(cnpj)), () -> assertNull(CnpjUtil.normalizarCnpjValido(cnpj)));
         }
 
+        @ParameterizedTest(name = "cnpj [{index}]: {0} -> esperado={1}")
+        @CsvFileSource(resources = "/cnpjs-validade.csv", numLinesToSkip = 1)
+        void deve_validar_cnpjs_do_arquivo(String cnpj, boolean valido) {
+            assertEquals(valido, CnpjUtil.ehCnpjValido(cnpj));
+        }
+
+        @ParameterizedTest(name = "cpf [{index}]: {0} -> esperado={1}")
+        @CsvFileSource(resources = "/cpfs-validade.csv", numLinesToSkip = 1)
+        void deve_validar_cpfs_do_arquivo(String cpf, boolean valido) {
+            assertEquals(valido, CpfUtil.ehCpfValido(cpf));
+        }
+
+        @ParameterizedTest(name = "capital social invalido [{index}]: {0}")
+        @ArgumentsSource(ArgumentosDeCapitalInvalido.class)
+        void deve_rejeitar_capital_social_com_provider(BigDecimal capital) {
+            Empresa alvo = new Empresa();
+            assertThrowsExactly(IllegalArgumentException.class, () -> alvo.setCapitalSocial(capital));
+        }
+
+        @RepeatedTest(3)
+        void deve_injetar_informacoes_da_repeticao(RepetitionInfo info) {
+            assertAll(() -> assertTrue(info.getCurrentRepetition() >= 1), () -> assertEquals(3, info.getTotalRepetitions()));
+        }
+
+        @Test
+        @Tag("utilitarios")
+        void deve_injetar_informacoes_do_teste(TestInfo info) {
+            assertAll(() -> assertTrue(info.getTags().contains("utilitarios")), () -> assertTrue(info.getTestMethod().isPresent()));
+        }
+
+        @DisabledOnOs({OS.SOLARIS, OS.AIX, OS.OTHER})
+        @Test
+        void deve_executar_em_sistemas_operacionais_conhecidos() {
+            assertTrue(naoEstaNulo(dataBase));
+        }
+
+        @EnabledIfSystemProperty(named = "os.name", matches = "(?i)(linux|windows|mac|solaris|aix).*")
+        @Test
+        void deve_executar_em_sistemas_operacionais_suportados() {
+            assertTrue(naoEstaNulo(dataBase));
+        }
+
         @Test
         void deve_normalizar_formato_de_cnpj_apenas_quando_padrao_valido() {
             assertAll(() -> assertNull(CnpjUtil.normalizarFormatoCnpj(null)), () -> assertNull(CnpjUtil.normalizarFormatoCnpj("123")), () -> assertEquals("12ABC34501DE35", CnpjUtil.normalizarFormatoCnpj("12.abc.345/01de-35")));
@@ -348,5 +646,12 @@ public class AuditoriaTest {
 
     static Stream<Class<?>> classesUtilitariasEConstantes() {
         return Stream.of(AuditoriaConstants.class, ComumConstants.class, DocumentoConstants.class, EmpresaConstants.class, EnderecoConstants.class, TelefoneConstants.class, ValidacaoConstants.class, CnpjUtil.class, CpfUtil.class, ValidacaoUtil.class);
+    }
+
+    static class ArgumentosDeCapitalInvalido implements ArgumentsProvider {
+        @Override
+        public Stream<? extends Arguments> provideArguments(ExtensionContext context) {
+            return Stream.of(arguments(new BigDecimal("-1")), arguments(new BigDecimal("-0.01")), arguments(new BigDecimal("-1000.50")));
+        }
     }
 }

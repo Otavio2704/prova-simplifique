@@ -53,6 +53,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EmptySource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -68,6 +69,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 @DisplayName("Empresa")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -115,6 +118,12 @@ public class EmpresaTest {
         return endereco;
     }
 
+    private <T> void verificarPreservacao(T valorAnterior, Consumer<T> acao, Supplier<T> leitor, T valorInvalido, String mensagemEsperada) {
+        acao.accept(valorAnterior);
+        IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> acao.accept(valorInvalido));
+        assertAll(() -> assertEquals(mensagemEsperada, erro.getMessage()), () -> assertEquals(valorAnterior, leitor.get()));
+    }
+
     @Nested
     @DisplayName("Cenários Válidos e Coleções")
     class CenariosValidosEColecoes {
@@ -122,62 +131,157 @@ public class EmpresaTest {
         @Order(1)
         @Tag("model")
         @Timeout(2)
-        void deve_armazenar_todos_os_atributos_e_auditoria_herdada() {
-            Telefone telefone = criarTelefoneValido("11", "999999999");
-            Endereco endereco = criarEnderecoValido();
+        void deve_ser_instancia_de_auditoria() {
+            assertThat(empresa, instanceOf(Auditoria.class));
+        }
+
+        @Test
+        void deve_armazenar_cnpj_normalizado() {
             empresa.setCnpj("11.222.333/0001-81");
+            assertEquals("11222333000181", empresa.getCnpj());
+        }
+
+        @Test
+        void deve_armazenar_razao_social() {
             empresa.setRazaoSocial("Padaria Pão Bom");
+            assertThat(empresa.getRazaoSocial(), is("Padaria Pão Bom"));
+        }
+
+        @Test
+        void deve_armazenar_capital_social() {
             empresa.setCapitalSocial(new BigDecimal("5000.00"));
+            assertEquals(new BigDecimal("5000.00"), empresa.getCapitalSocial());
+        }
+
+        @Test
+        void deve_armazenar_data_fundacao() {
             empresa.setDataFundacao(dataFundacaoExemplo);
+            assertEquals(dataFundacaoExemplo, empresa.getDataFundacao());
+        }
+
+        @Test
+        void deve_armazenar_situacao_ativa() {
             empresa.setAtiva(true);
+            assertEquals(Boolean.TRUE, empresa.getAtiva());
+        }
+
+        @Test
+        void deve_armazenar_telefones() {
+            Telefone telefone = criarTelefoneValido("11", "999999999");
             empresa.setTelefones(List.of(telefone));
-            empresa.adicionarAtividade("Comércio");
+            assertIterableEquals(List.of(telefone), empresa.getTelefones());
+        }
+
+        @Test
+        void deve_armazenar_endereco_como_referencia() {
+            Endereco endereco = criarEnderecoValido();
             empresa.setEndereco(endereco);
+            assertSame(endereco, empresa.getEndereco());
+        }
+
+        @Test
+        void deve_armazenar_auditoria_herdada() {
             empresa.setCriadoPor("Ana");
             empresa.setDataHoraCriacao(dataAuditoria);
             empresa.setAlteradoPor("Bia");
             empresa.setDataHoraAlteracao(dataAuditoria.plusHours(1));
-            assertAll(() -> assertThat(empresa, instanceOf(Auditoria.class)), () -> assertEquals("11222333000181", empresa.getCnpj()), () -> assertThat(empresa.getRazaoSocial(), is("Padaria Pão Bom")), () -> assertEquals(new BigDecimal("5000.00"), empresa.getCapitalSocial()), () -> assertEquals(dataFundacaoExemplo, empresa.getDataFundacao()), () -> assertEquals(Boolean.TRUE, empresa.getAtiva()), () -> assertIterableEquals(List.of(telefone), empresa.getTelefones()), () -> assertThat(empresa.getAtividades(), hasItem("Comércio")), () -> assertSame(endereco, empresa.getEndereco()), () -> assertEquals("Ana", empresa.getCriadoPor()), () -> assertEquals("Bia", empresa.getAlteradoPor()));
+            assertAll(() -> assertEquals("Ana", empresa.getCriadoPor()), () -> assertEquals(dataAuditoria, empresa.getDataHoraCriacao()), () -> assertEquals("Bia", empresa.getAlteradoPor()), () -> assertEquals(dataAuditoria.plusHours(1), empresa.getDataHoraAlteracao()));
         }
 
         @Test
-        @Order(2)
-        void deve_aceitar_empresa_inativa_e_multiplos_telefones_e_substituicao_de_lista() {
+        void deve_aceitar_empresa_inativa() {
+            empresa.setAtiva(false);
+            assertEquals(Boolean.FALSE, empresa.getAtiva());
+        }
+
+        @Test
+        void deve_aceitar_multiplos_telefones() {
             Telefone fixo = criarTelefoneValido("11", "47471234");
             Telefone celular = criarTelefoneValido("11", "98888-7777");
-            empresa.setAtiva(false);
             empresa.setTelefones(List.of(fixo, celular));
-            assertAll(() -> assertEquals(Boolean.FALSE, empresa.getAtiva()), () -> assertIterableEquals(List.of(fixo, celular), empresa.getTelefones()));
+            assertIterableEquals(List.of(fixo, celular), empresa.getTelefones());
+        }
+
+        @Test
+        void deve_substituir_lista_de_telefones() {
+            Telefone fixo = criarTelefoneValido("11", "47471234");
+            Telefone celular = criarTelefoneValido("11", "98888-7777");
+            empresa.setTelefones(List.of(fixo, celular));
             empresa.setTelefones(List.of(celular));
             assertIterableEquals(List.of(celular), empresa.getTelefones());
         }
 
         @Test
-        @Order(3)
-        void deve_gerenciar_atividades_sem_setter_e_proteger_copias() {
+        void deve_iniciar_sem_atividades() {
             assertThat(empresa.getAtividades(), is(empty()));
+        }
+
+        @Test
+        void deve_adicionar_atividade() {
             assertTrue(empresa.adicionarAtividade("Comércio"));
+            assertThat(empresa.getAtividades(), hasItem("Comércio"));
+        }
+
+        @Test
+        void deve_rejeitar_atividade_duplicada_retornando_false() {
+            empresa.adicionarAtividade("Comércio");
             assertFalse(empresa.adicionarAtividade("Comércio"));
-            assertTrue(empresa.adicionarAtividade("Serviços"));
+        }
+
+        @Test
+        void deve_adicionar_multiplas_atividades() {
+            empresa.adicionarAtividade("Comércio");
+            empresa.adicionarAtividade("Serviços");
             assertThat(empresa.getAtividades(), hasSize(2));
+        }
+
+        @Test
+        void deve_expor_visao_imutavel_das_atividades() {
             assertThrows(UnsupportedOperationException.class, () -> empresa.getAtividades().add("Indústria"));
-            assertTrue(empresa.removerAtividade("Serviços"));
-            assertFalse(empresa.removerAtividade("Inexistente"));
+        }
+
+        @Test
+        void deve_remover_atividade_existente_retornando_true() {
+            empresa.adicionarAtividade("Comércio");
             assertTrue(empresa.removerAtividade("Comércio"));
+        }
+
+        @Test
+        void deve_remover_atividade_inexistente_retornando_false() {
+            assertFalse(empresa.removerAtividade("Inexistente"));
+        }
+
+        @Test
+        void deve_esvaziar_colecao_ao_remover_todas_as_atividades() {
+            empresa.adicionarAtividade("Comércio");
+            empresa.removerAtividade("Comércio");
             assertThat(empresa.getAtividades(), is(empty()));
-            assertTrue(empresa.adicionarAtividade("Comércio"));
-            assertEquals(Set.of("Comércio"), empresa.getAtividades());
+        }
+
+        @Test
+        void deve_nao_expor_setter_de_atividades() {
             assertThrowsExactly(NoSuchMethodException.class, () -> Empresa.class.getMethod("setAtividades", Set.class));
         }
 
         @Test
-        @Order(4)
-        void deve_fazer_copia_defensiva_na_entrada_e_imutavel_na_saida_dos_telefones() {
+        void deve_retornar_atividades_como_conjunto() {
+            empresa.adicionarAtividade("Comércio");
+            assertEquals(Set.of("Comércio"), empresa.getAtividades());
+        }
+
+        @Test
+        void deve_fazer_copia_defensiva_da_lista_de_telefones_na_entrada() {
             Telefone telefone = criarTelefoneValido("11", "999999999");
             List<Telefone> original = new ArrayList<>(List.of(telefone));
             empresa.setTelefones(original);
             original.clear();
             assertIterableEquals(List.of(telefone), empresa.getTelefones());
+        }
+
+        @Test
+        void deve_retornar_lista_imutavel_de_telefones() {
+            Telefone telefone = criarTelefoneValido("11", "999999999");
+            empresa.setTelefones(List.of(telefone));
             assertThrows(UnsupportedOperationException.class, () -> empresa.getTelefones().clear());
         }
 
@@ -191,9 +295,35 @@ public class EmpresaTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"11222333000181", "11.222.333/0001-81", "12ABC34501DE35", "12abc34501de35", "12.abc.345/01de-35", "00000000000604"})
-        void deve_aceitar_e_normalizar_cnpjs_validos(String cnpj) {
+        void deve_normalizar_cnpjs_validos(String cnpj) {
             empresa.setCnpj(cnpj);
             assertEquals(cnpj.replace(".", "").replace("/", "").replace("-", "").toUpperCase(), empresa.getCnpj());
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = Month.class, names = {"DECEMBER", "JANUARY", "FEBRUARY"})
+        void deve_aceitar_data_fundacao_nos_meses_de_verao(Month mes) {
+            LocalDate data = LocalDate.of(2020, mes, 15);
+            assumeFalse(data.isAfter(LocalDate.now()));
+            empresa.setDataFundacao(data);
+            assertEquals(data, empresa.getDataFundacao());
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = Month.class, mode = EnumSource.Mode.EXCLUDE, names = {"FEBRUARY"})
+        void deve_aceitar_data_fundacao_em_meses_que_nao_sejam_fevereiro(Month mes) {
+            LocalDate data = LocalDate.of(2021, mes, 28);
+            assumeFalse(data.isAfter(LocalDate.now()));
+            empresa.setDataFundacao(data);
+            assertEquals(data, empresa.getDataFundacao());
+        }
+
+        @ParameterizedTest(name = "\"{0}\" -> ativa={1}")
+        @CsvSource(value = {"'Padaria, Pão Bom';true", "'Construtora, Silva';false"}, delimiter = ';')
+        void deve_aceitar_razao_social_com_virgula_entre_aspas(String razao, boolean ativa) {
+            empresa.setRazaoSocial(razao);
+            empresa.setAtiva(ativa);
+            assertAll(() -> assertEquals(razao, empresa.getRazaoSocial()), () -> assertEquals(ativa, empresa.getAtiva()));
         }
 
         @ParameterizedTest
@@ -206,14 +336,22 @@ public class EmpresaTest {
         }
 
         @Test
-        void deve_aceitar_data_fundacao_no_passado_distante_ontem_e_hoje() {
+        void deve_aceitar_data_fundacao_distante_no_passado() {
             LocalDate antiga = LocalDate.of(1900, 1, 1);
-            LocalDate ontem = LocalDate.now().minusDays(1);
-            LocalDate hoje = LocalDate.now();
             empresa.setDataFundacao(antiga);
             assertEquals(antiga, empresa.getDataFundacao());
+        }
+
+        @Test
+        void deve_aceitar_data_fundacao_ontem() {
+            LocalDate ontem = LocalDate.now().minusDays(1);
             empresa.setDataFundacao(ontem);
             assertEquals(ontem, empresa.getDataFundacao());
+        }
+
+        @Test
+        void deve_aceitar_data_fundacao_hoje() {
+            LocalDate hoje = LocalDate.now();
             empresa.setDataFundacao(hoje);
             assertEquals(hoje, empresa.getDataFundacao());
         }
@@ -225,102 +363,109 @@ public class EmpresaTest {
         @ParameterizedTest
         @NullAndEmptySource
         @ValueSource(strings = {" ", "  ", "\t", "\n"})
-        void nao_deve_aceitar_razao_social_invalida(String valor) {
-            empresa.setRazaoSocial("Padaria Original");
-            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> empresa.setRazaoSocial(valor));
-            assertAll(() -> assertEquals(razaoSocialObrigatoria(), erro.getMessage()), () -> assertEquals("Padaria Original", empresa.getRazaoSocial()));
+        void deve_preservar_razao_social_anterior_quando_invalida(String valor) {
+            verificarPreservacao("Padaria Original", empresa::setRazaoSocial, empresa::getRazaoSocial, valor, razaoSocialObrigatoria());
         }
 
         @ParameterizedTest
         @NullAndEmptySource
         @ValueSource(strings = {" ", "  ", "\t", "\n"})
-        void nao_deve_aceitar_cnpj_vazio(String valor) {
-            empresa.setCnpj("11222333000181");
-            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> empresa.setCnpj(valor));
-            assertAll(() -> assertEquals(cnpjObrigatorio(), erro.getMessage()), () -> assertEquals("11222333000181", empresa.getCnpj()));
+        void deve_preservar_cnpj_anterior_quando_vazio(String valor) {
+            verificarPreservacao("11222333000181", empresa::setCnpj, empresa::getCnpj, valor, cnpjObrigatorio());
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"123", "1122233300018", "112223330001810", "11.222.333000181", "11.222.333-0001/81", "11222333/0001-81", " 11222333000181", "11222333000181 ", "11222333000180", "11222333000191", "12ABC34501DE34", "12ABC34501DEA5", "11.222.333/0001-8!", "00000000000000", "11111111111111", "99999999999999"})
-        void nao_deve_aceitar_cnpj_invalido(String valor) {
-            empresa.setCnpj("11222333000181");
-            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> empresa.setCnpj(valor));
-            assertAll(() -> assertEquals(cnpjInvalido(), erro.getMessage()), () -> assertEquals("11222333000181", empresa.getCnpj()));
+        void deve_preservar_cnpj_anterior_quando_invalido(String valor) {
+            verificarPreservacao("11222333000181", empresa::setCnpj, empresa::getCnpj, valor, cnpjInvalido());
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"-0.01", "-1", "-1000.50"})
-        void nao_deve_aceitar_capital_social_negativo(String valorNegativo) {
-            empresa.setCapitalSocial(new BigDecimal("10.00"));
-            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> empresa.setCapitalSocial(new BigDecimal(valorNegativo)));
-            assertAll(() -> assertEquals(capitalSocialInvalido(), erro.getMessage()), () -> assertEquals(new BigDecimal("10.00"), empresa.getCapitalSocial()));
+        void deve_preservar_capital_social_anterior_quando_negativo(String valorNegativo) {
+            verificarPreservacao(new BigDecimal("10.00"), empresa::setCapitalSocial, empresa::getCapitalSocial, new BigDecimal(valorNegativo), capitalSocialInvalido());
         }
 
         @Test
-        void nao_deve_aceitar_capital_social_nulo() {
-            empresa.setCapitalSocial(ZERO);
-            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> empresa.setCapitalSocial(null));
-            assertAll(() -> assertEquals(capitalSocialObrigatorio(), erro.getMessage()), () -> assertEquals(ZERO, empresa.getCapitalSocial()));
+        void deve_preservar_capital_social_anterior_quando_nulo() {
+            verificarPreservacao(ZERO, empresa::setCapitalSocial, empresa::getCapitalSocial, null, capitalSocialObrigatorio());
         }
 
         @Test
-        void nao_deve_aceitar_data_fundacao_nula_ou_futura() {
-            empresa.setDataFundacao(dataFundacaoExemplo);
-            IllegalArgumentException erroNula = assertThrows(IllegalArgumentException.class, () -> empresa.setDataFundacao(null));
-            IllegalArgumentException erroAmanha = assertThrows(IllegalArgumentException.class, () -> empresa.setDataFundacao(LocalDate.now().plusDays(1)));
-            IllegalArgumentException erroFuturoDistante = assertThrows(IllegalArgumentException.class, () -> empresa.setDataFundacao(LocalDate.now().plusYears(10)));
-            assertAll(() -> assertEquals(dataFundacaoObrigatoria(), erroNula.getMessage()), () -> assertEquals(dataFundacaoFutura(), erroAmanha.getMessage()), () -> assertEquals(dataFundacaoFutura(), erroFuturoDistante.getMessage()), () -> assertEquals(dataFundacaoExemplo, empresa.getDataFundacao()));
+        void deve_preservar_data_fundacao_anterior_quando_nula() {
+            verificarPreservacao(dataFundacaoExemplo, empresa::setDataFundacao, empresa::getDataFundacao, null, dataFundacaoObrigatoria());
         }
 
         @Test
-        void nao_deve_aceitar_situacao_ou_endereco_nulo() {
+        void deve_preservar_data_fundacao_anterior_quando_amanha() {
+            verificarPreservacao(dataFundacaoExemplo, empresa::setDataFundacao, empresa::getDataFundacao, LocalDate.now().plusDays(1), dataFundacaoFutura());
+        }
+
+        @Test
+        void deve_preservar_data_fundacao_anterior_quando_distante_no_futuro() {
+            verificarPreservacao(dataFundacaoExemplo, empresa::setDataFundacao, empresa::getDataFundacao, LocalDate.now().plusYears(10), dataFundacaoFutura());
+        }
+
+        @Test
+        void deve_preservar_situacao_anterior_quando_nula() {
+            verificarPreservacao(Boolean.TRUE, empresa::setAtiva, empresa::getAtiva, null, situacaoObrigatoria());
+        }
+
+        @Test
+        void deve_preservar_endereco_anterior_quando_nulo() {
             Endereco endereco = criarEnderecoValido();
-            empresa.setAtiva(true);
             empresa.setEndereco(endereco);
-            IllegalArgumentException erroAtiva = assertThrows(IllegalArgumentException.class, () -> empresa.setAtiva(null));
-            IllegalArgumentException erroEndereco = assertThrows(IllegalArgumentException.class, () -> empresa.setEndereco(null));
-            assertAll(() -> assertEquals(situacaoObrigatoria(), erroAtiva.getMessage()), () -> assertEquals(enderecoObrigatorio(), erroEndereco.getMessage()), () -> assertEquals(Boolean.TRUE, empresa.getAtiva()), () -> assertSame(endereco, empresa.getEndereco()));
+            verificarPreservacao(endereco, empresa::setEndereco, empresa::getEndereco, null, enderecoObrigatorio());
         }
 
         @ParameterizedTest
         @NullSource
-        void nao_deve_aceitar_lista_telefones_nula(List<Telefone> lista) {
+        void deve_preservar_telefones_anteriores_quando_lista_nula(List<Telefone> lista) {
             Telefone telefone = criarTelefoneValido("11", "999999999");
-            empresa.setTelefones(List.of(telefone));
-            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> empresa.setTelefones(lista));
-            assertAll(() -> assertEquals(telefonesObrigatorios(), erro.getMessage()), () -> assertIterableEquals(List.of(telefone), empresa.getTelefones()));
+            verificarPreservacao(List.of(telefone), empresa::setTelefones, empresa::getTelefones, lista, telefonesObrigatorios());
         }
 
         @ParameterizedTest
         @EmptySource
-        void nao_deve_aceitar_lista_telefones_vazia(List<Telefone> lista) {
+        void deve_preservar_telefones_anteriores_quando_lista_vazia(List<Telefone> lista) {
             Telefone telefone = criarTelefoneValido("11", "999999999");
-            empresa.setTelefones(List.of(telefone));
-            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> empresa.setTelefones(lista));
-            assertAll(() -> assertEquals(telefonesVazios(), erro.getMessage()), () -> assertIterableEquals(List.of(telefone), empresa.getTelefones()));
+            verificarPreservacao(List.of(telefone), empresa::setTelefones, empresa::getTelefones, lista, telefonesVazios());
         }
 
         @Test
-        void nao_deve_aceitar_elemento_nulo_na_lista_de_telefones() {
+        void deve_preservar_telefones_anteriores_quando_nulo_no_inicio() {
             Telefone telefone = criarTelefoneValido("11", "999999999");
-            empresa.setTelefones(List.of(telefone));
-            List<Telefone> nuloNoInicio = Arrays.asList(null, telefone);
-            List<Telefone> comNulo = Arrays.asList(telefone, null);
-            List<Telefone> todosNulos = Arrays.asList(null, null);
-            IllegalArgumentException erroInicio = assertThrows(IllegalArgumentException.class, () -> empresa.setTelefones(nuloNoInicio));
-            IllegalArgumentException erroMisto = assertThrows(IllegalArgumentException.class, () -> empresa.setTelefones(comNulo));
-            IllegalArgumentException erroTodos = assertThrows(IllegalArgumentException.class, () -> empresa.setTelefones(todosNulos));
-            assertAll(() -> assertEquals(telefoneNulo(), erroInicio.getMessage()), () -> assertEquals(telefoneNulo(), erroMisto.getMessage()), () -> assertEquals(telefoneNulo(), erroTodos.getMessage()), () -> assertIterableEquals(List.of(telefone), empresa.getTelefones()));
+            verificarPreservacao(List.of(telefone), empresa::setTelefones, empresa::getTelefones, Arrays.asList(null, telefone), telefoneNulo());
+        }
+
+        @Test
+        void deve_preservar_telefones_anteriores_quando_nulo_no_fim() {
+            Telefone telefone = criarTelefoneValido("11", "999999999");
+            verificarPreservacao(List.of(telefone), empresa::setTelefones, empresa::getTelefones, Arrays.asList(telefone, null), telefoneNulo());
+        }
+
+        @Test
+        void deve_preservar_telefones_anteriores_quando_todos_nulos() {
+            Telefone telefone = criarTelefoneValido("11", "999999999");
+            verificarPreservacao(List.of(telefone), empresa::setTelefones, empresa::getTelefones, Arrays.asList(null, null), telefoneNulo());
         }
 
         @ParameterizedTest
         @NullAndEmptySource
         @ValueSource(strings = {" ", "\t", "\n"})
-        void nao_deve_aceitar_atividade_invalida_ao_adicionar_ou_remover(String valor) {
+        void deve_preservar_atividades_anteriores_quando_invalida_ao_adicionar(String valor) {
             empresa.adicionarAtividade("Comércio");
-            IllegalArgumentException erroAdd = assertThrows(IllegalArgumentException.class, () -> empresa.adicionarAtividade(valor));
-            IllegalArgumentException erroRem = assertThrows(IllegalArgumentException.class, () -> empresa.removerAtividade(valor));
-            assertAll(() -> assertEquals(atividadeObrigatoria(), erroAdd.getMessage()), () -> assertEquals(atividadeObrigatoria(), erroRem.getMessage()), () -> assertEquals(Set.of("Comércio"), empresa.getAtividades()));
+            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> empresa.adicionarAtividade(valor));
+            assertAll(() -> assertEquals(atividadeObrigatoria(), erro.getMessage()), () -> assertEquals(Set.of("Comércio"), empresa.getAtividades()));
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = {" ", "\t", "\n"})
+        void deve_preservar_atividades_anteriores_quando_invalida_ao_remover(String valor) {
+            empresa.adicionarAtividade("Comércio");
+            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class, () -> empresa.removerAtividade(valor));
+            assertAll(() -> assertEquals(atividadeObrigatoria(), erro.getMessage()), () -> assertEquals(Set.of("Comércio"), empresa.getAtividades()));
         }
     }
 
@@ -328,7 +473,7 @@ public class EmpresaTest {
     @DisplayName("Igualdade e ToString")
     class IgualdadeEToString {
         @Test
-        void deve_igualar_empresas_com_mesmo_cnpj_normalizado_e_ignorar_demais_campos() {
+        void deve_igualar_empresas_com_mesmo_cnpj_normalizado() {
             Empresa a = new Empresa();
             a.setCnpj("12.ABC.345/01DE-35");
             a.setRazaoSocial("Original");
@@ -352,20 +497,28 @@ public class EmpresaTest {
         }
 
         @Test
-        void nao_deve_igualar_empresas_sem_cnpj_ou_com_cnpj_diferente() {
+        void deve_nao_igualar_empresas_sem_cnpj() {
             Empresa semCnpjA = new Empresa();
             Empresa semCnpjB = new Empresa();
+            Empresa numerica = new Empresa();
+            numerica.setCnpj("11222333000181");
+            numerica.setRazaoSocial("Mesma Razão");
+            assertAll(() -> assertTrue(semCnpjA.equals(semCnpjA)), () -> assertEquals(0, semCnpjA.hashCode()), () -> assertNotEquals(semCnpjA, semCnpjB), () -> assertNotEquals(semCnpjA, numerica), () -> assertNotEquals(numerica, semCnpjA));
+        }
+
+        @Test
+        void deve_nao_igualar_empresas_com_cnpj_diferente() {
             Empresa numerica = new Empresa();
             numerica.setCnpj("11222333000181");
             numerica.setRazaoSocial("Mesma Razão");
             Empresa alfanumerica = new Empresa();
             alfanumerica.setCnpj("12ABC34501DE35");
             alfanumerica.setRazaoSocial("Mesma Razão");
-            assertAll(() -> assertTrue(semCnpjA.equals(semCnpjA)), () -> assertEquals(0, semCnpjA.hashCode()), () -> assertNotEquals(semCnpjA, semCnpjB), () -> assertNotEquals(semCnpjA, numerica), () -> assertNotEquals(numerica, semCnpjA), () -> assertThat(numerica, is(not(alfanumerica))));
+            assertThat(numerica, is(not(alfanumerica)));
         }
 
         @Test
-        void deve_gerar_to_string_com_todos_os_campos_da_empresa_e_auditoria() {
+        void deve_gerar_to_string_completo_da_empresa() {
             assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
                 empresa.setCnpj("11222333000181");
                 empresa.setRazaoSocial("Padaria");
