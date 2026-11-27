@@ -1,11 +1,26 @@
 package br.com.contmatic.prova.constants;
 
-/** Constantes compartilhadas por mais de um modelo. */
 public final class ComumConstants {
-    public static final String NUMERO_OBRIGATORIO = "Informe o número.";
-    public static final String TOSTRING_FIM = "}";
-    public static final String TOSTRING_AUDITORIA = ", auditoria=";
-    public static final String TOSTRING_NUMERO = ", numero=";
+    private static final String NUMERO_OBRIGATORIO = "Informe o número.";
+    private static final String TOSTRING_FIM = "}";
+    private static final String TOSTRING_SEPARADOR = ", ";
+    private static final String TOSTRING_NUMERO = ", numero=";
 
     private ComumConstants() {}
+
+    public static String numeroObrigatorio() {
+        return NUMERO_OBRIGATORIO;
+    }
+
+    public static String toStringFim() {
+        return TOSTRING_FIM;
+    }
+
+    public static String toStringSeparador() {
+        return TOSTRING_SEPARADOR;
+    }
+
+    public static String toStringNumero() {
+        return TOSTRING_NUMERO;
+    }
 }
