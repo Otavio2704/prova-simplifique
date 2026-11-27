@@ -1,8 +1,22 @@
 package br.com.contmatic.prova.model;
 
-import br.com.contmatic.prova.constants.AuditoriaConstants;
-import br.com.contmatic.prova.constants.ComumConstants;
-import br.com.contmatic.prova.util.ValidacaoUtil;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.alteradoPorObrigatorio;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.criadoPorObrigatorio;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.dataHoraAlteracaoObrigatoria;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.dataHoraCriacaoObrigatoria;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.datasInvalidas;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.toStringAlteradoPor;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.toStringCriadoPor;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.toStringDataHoraAlteracao;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.toStringDataHoraCriacao;
+import static br.com.contmatic.prova.constants.AuditoriaConstants.toStringInicio;
+import static br.com.contmatic.prova.constants.ComumConstants.toStringFim;
+import static br.com.contmatic.prova.constants.ComumConstants.toStringSeparador;
+import static br.com.contmatic.prova.util.ValidacaoUtil.estaNulo;
+import static br.com.contmatic.prova.util.ValidacaoUtil.saoIguais;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarDatasEmOrdem;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarNaoNulo;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarTextoObrigatorio;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -18,7 +32,7 @@ public class Auditoria {
     }
 
     public void setCriadoPor(String criadoPor) {
-        ValidacaoUtil.exigirTexto(criadoPor, AuditoriaConstants.CRIADOPOR_OBRIGATORIO);
+        validarTextoObrigatorio(criadoPor, criadoPorObrigatorio());
         this.criadoPor = criadoPor;
     }
 
@@ -27,9 +41,13 @@ public class Auditoria {
     }
 
     public void setDataHoraCriacao(LocalDateTime dataHoraCriacao) {
-        ValidacaoUtil.exigirDatasOrdenadas(
-                dataHoraCriacao, dataHoraAlteracao, AuditoriaConstants.DATAS_INVALIDAS);
+        validarDataHoraCriacao(dataHoraCriacao);
         this.dataHoraCriacao = dataHoraCriacao;
+    }
+
+    private void validarDataHoraCriacao(LocalDateTime dataHoraCriacao) {
+        validarNaoNulo(dataHoraCriacao, dataHoraCriacaoObrigatoria());
+        validarDatasEmOrdem(dataHoraCriacao, dataHoraAlteracao, datasInvalidas());
     }
 
     public String getAlteradoPor() {
@@ -37,7 +55,7 @@ public class Auditoria {
     }
 
     public void setAlteradoPor(String alteradoPor) {
-        ValidacaoUtil.exigirTexto(alteradoPor, AuditoriaConstants.ALTERADOPOR_OBRIGATORIO);
+        validarTextoObrigatorio(alteradoPor, alteradoPorObrigatorio());
         this.alteradoPor = alteradoPor;
     }
 
@@ -46,20 +64,45 @@ public class Auditoria {
     }
 
     public void setDataHoraAlteracao(LocalDateTime dataHoraAlteracao) {
-        ValidacaoUtil.exigirDatasOrdenadas(
-                dataHoraCriacao, dataHoraAlteracao, AuditoriaConstants.DATAS_INVALIDAS);
+        validarDataHoraAlteracao(dataHoraAlteracao);
         this.dataHoraAlteracao = dataHoraAlteracao;
+    }
+
+    private void validarDataHoraAlteracao(LocalDateTime dataHoraAlteracao) {
+        validarNaoNulo(dataHoraAlteracao, dataHoraAlteracaoObrigatoria());
+        validarDatasEmOrdem(dataHoraCriacao, dataHoraAlteracao, datasInvalidas());
+    }
+
+    protected void anexarCampo(StringBuilder texto, String rotulo, Object valor) {
+        texto.append(rotulo).append(valor);
+    }
+
+    protected String finalizarToStringComAuditoria(StringBuilder texto) {
+        texto.append(toStringSeparador());
+        anexarCamposAuditoria(texto);
+        return texto.append(toStringFim()).toString();
+    }
+
+    private void anexarCamposAuditoria(StringBuilder texto) {
+        anexarCampo(texto, toStringCriadoPor(), criadoPor);
+        anexarCampo(texto, toStringDataHoraCriacao(), dataHoraCriacao);
+        anexarCampo(texto, toStringAlteradoPor(), alteradoPor);
+        anexarCampo(texto, toStringDataHoraAlteracao(), dataHoraAlteracao);
     }
 
     @Override
     public boolean equals(Object objeto) {
-        if (this == objeto) return true;
-        if (objeto == null || getClass() != objeto.getClass()) return false;
-        Auditoria outro = (Auditoria) objeto;
-        return Objects.equals(criadoPor, outro.criadoPor)
-                && Objects.equals(dataHoraCriacao, outro.dataHoraCriacao)
-                && Objects.equals(alteradoPor, outro.alteradoPor)
-                && Objects.equals(dataHoraAlteracao, outro.dataHoraAlteracao);
+        if (this == objeto) {
+            return true;
+        }
+        if (estaNulo(objeto) || !saoIguais(getClass(), objeto.getClass())) {
+            return false;
+        }
+        return possuiMesmosCamposAuditoria((Auditoria) objeto);
+    }
+
+    private boolean possuiMesmosCamposAuditoria(Auditoria outro) {
+        return saoIguais(criadoPor, outro.criadoPor) && saoIguais(dataHoraCriacao, outro.dataHoraCriacao) && saoIguais(alteradoPor, outro.alteradoPor) && saoIguais(dataHoraAlteracao, outro.dataHoraAlteracao);
     }
 
     @Override
@@ -69,16 +112,8 @@ public class Auditoria {
 
     @Override
     public String toString() {
-        return new StringBuilder(AuditoriaConstants.TOSTRING_INICIO)
-                .append(AuditoriaConstants.TOSTRING_CRIADOPOR)
-                .append(criadoPor)
-                .append(AuditoriaConstants.TOSTRING_DATAHORACRIACAO)
-                .append(dataHoraCriacao)
-                .append(AuditoriaConstants.TOSTRING_ALTERADOPOR)
-                .append(alteradoPor)
-                .append(AuditoriaConstants.TOSTRING_DATAHORAALTERACAO)
-                .append(dataHoraAlteracao)
-                .append(ComumConstants.TOSTRING_FIM)
-                .toString();
+        StringBuilder texto = new StringBuilder(toStringInicio());
+        anexarCamposAuditoria(texto);
+        return texto.append(toStringFim()).toString();
     }
 }

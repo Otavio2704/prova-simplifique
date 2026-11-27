@@ -1,9 +1,38 @@
 package br.com.contmatic.prova.model;
 
-import br.com.contmatic.prova.constants.EmpresaConstants;
-import br.com.contmatic.prova.constants.ComumConstants;
-import br.com.contmatic.prova.util.CnpjUtil;
-import br.com.contmatic.prova.util.ValidacaoUtil;
+import static br.com.contmatic.prova.constants.EmpresaConstants.atividadeObrigatoria;
+import static br.com.contmatic.prova.constants.EmpresaConstants.capitalSocialInvalido;
+import static br.com.contmatic.prova.constants.EmpresaConstants.capitalSocialObrigatorio;
+import static br.com.contmatic.prova.constants.EmpresaConstants.cnpjInvalido;
+import static br.com.contmatic.prova.constants.EmpresaConstants.cnpjObrigatorio;
+import static br.com.contmatic.prova.constants.EmpresaConstants.dataFundacaoFutura;
+import static br.com.contmatic.prova.constants.EmpresaConstants.dataFundacaoObrigatoria;
+import static br.com.contmatic.prova.constants.EmpresaConstants.enderecoObrigatorio;
+import static br.com.contmatic.prova.constants.EmpresaConstants.razaoSocialObrigatoria;
+import static br.com.contmatic.prova.constants.EmpresaConstants.situacaoObrigatoria;
+import static br.com.contmatic.prova.constants.EmpresaConstants.telefoneNulo;
+import static br.com.contmatic.prova.constants.EmpresaConstants.telefonesObrigatorios;
+import static br.com.contmatic.prova.constants.EmpresaConstants.telefonesVazios;
+import static br.com.contmatic.prova.constants.EmpresaConstants.toStringAtiva;
+import static br.com.contmatic.prova.constants.EmpresaConstants.toStringAtividades;
+import static br.com.contmatic.prova.constants.EmpresaConstants.toStringCapitalSocial;
+import static br.com.contmatic.prova.constants.EmpresaConstants.toStringCnpj;
+import static br.com.contmatic.prova.constants.EmpresaConstants.toStringDataFundacao;
+import static br.com.contmatic.prova.constants.EmpresaConstants.toStringEndereco;
+import static br.com.contmatic.prova.constants.EmpresaConstants.toStringInicio;
+import static br.com.contmatic.prova.constants.EmpresaConstants.toStringRazaoSocial;
+import static br.com.contmatic.prova.constants.EmpresaConstants.toStringTelefones;
+import static br.com.contmatic.prova.util.CnpjUtil.normalizarCnpjValido;
+import static br.com.contmatic.prova.util.ValidacaoUtil.estaNulo;
+import static br.com.contmatic.prova.util.ValidacaoUtil.naoEstaNulo;
+import static br.com.contmatic.prova.util.ValidacaoUtil.saoIguais;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarColecaoNaoVazia;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarDataNaoFutura;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarElementosNaoNulos;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarMaiorOuIgualQue;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarNaoNulo;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarTextoObrigatorio;
+import static java.math.BigDecimal.ZERO;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -13,32 +42,32 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-public class Empresa {
+public class Empresa extends Auditoria {
     private String cnpj;
     private String razaoSocial;
     private BigDecimal capitalSocial;
     private LocalDate dataFundacao;
     private Boolean ativa;
     private List<Telefone> telefones = new ArrayList<>();
-    private Set<String> atividades = new HashSet<>();
+    private final Set<String> atividades = new HashSet<>();
     private Endereco endereco;
-    private Auditoria auditoria;
 
     public String getCnpj() {
         return cnpj;
     }
 
     public void setCnpj(String cnpj) {
-        this.cnpj = validarENormalizarCnpj(cnpj);
+        validarCnpjInformado(cnpj);
+        this.cnpj = normalizarCnpj(cnpj);
     }
 
-    private String validarENormalizarCnpj(String cnpj) {
-        ValidacaoUtil.exigirTexto(cnpj, EmpresaConstants.CNPJ_OBRIGATORIO);
-        String cnpjNormalizado = CnpjUtil.normalizarSeValido(cnpj);
-        if (cnpjNormalizado == null) {
-            throw new IllegalArgumentException(EmpresaConstants.CNPJ_INVALIDO);
-        }
-        return cnpjNormalizado;
+    private void validarCnpjInformado(String cnpj) {
+        validarTextoObrigatorio(cnpj, cnpjObrigatorio());
+        validarNaoNulo(normalizarCnpjValido(cnpj), cnpjInvalido());
+    }
+
+    private String normalizarCnpj(String cnpj) {
+        return normalizarCnpjValido(cnpj);
     }
 
     public String getRazaoSocial() {
@@ -46,7 +75,7 @@ public class Empresa {
     }
 
     public void setRazaoSocial(String razaoSocial) {
-        ValidacaoUtil.exigirTexto(razaoSocial, EmpresaConstants.RAZAOSOCIAL_OBRIGATORIO);
+        validarTextoObrigatorio(razaoSocial, razaoSocialObrigatoria());
         this.razaoSocial = razaoSocial;
     }
 
@@ -55,8 +84,13 @@ public class Empresa {
     }
 
     public void setCapitalSocial(BigDecimal capitalSocial) {
-        ValidacaoUtil.exigirNaoNegativo(capitalSocial, EmpresaConstants.CAPITAL_INVALIDO);
+        validarCapitalSocial(capitalSocial);
         this.capitalSocial = capitalSocial;
+    }
+
+    private void validarCapitalSocial(BigDecimal capitalSocial) {
+        validarNaoNulo(capitalSocial, capitalSocialObrigatorio());
+        validarMaiorOuIgualQue(capitalSocial, ZERO, capitalSocialInvalido());
     }
 
     public LocalDate getDataFundacao() {
@@ -64,9 +98,13 @@ public class Empresa {
     }
 
     public void setDataFundacao(LocalDate dataFundacao) {
-        ValidacaoUtil.exigirDataNaoFutura(
-                dataFundacao, LocalDate.now(), EmpresaConstants.DATA_FUNDACAO_FUTURA);
+        validarDataFundacao(dataFundacao);
         this.dataFundacao = dataFundacao;
+    }
+
+    private void validarDataFundacao(LocalDate dataFundacao) {
+        validarNaoNulo(dataFundacao, dataFundacaoObrigatoria());
+        validarDataNaoFutura(dataFundacao, LocalDate.now(), dataFundacaoFutura());
     }
 
     public Boolean getAtiva() {
@@ -74,25 +112,41 @@ public class Empresa {
     }
 
     public void setAtiva(Boolean ativa) {
+        validarNaoNulo(ativa, situacaoObrigatoria());
         this.ativa = ativa;
     }
 
     public List<Telefone> getTelefones() {
-        return new ArrayList<>(telefones);
+        return List.copyOf(telefones);
     }
 
     public void setTelefones(List<Telefone> telefones) {
-        List<Telefone> copia = telefones == null ? new ArrayList<>() : new ArrayList<>(telefones);
-        ValidacaoUtil.exigirElementosNaoNulos(copia, EmpresaConstants.TELEFONE_NULO);
-        this.telefones = copia;
+        validarTelefones(telefones);
+        this.telefones = copiarTelefones(telefones);
+    }
+
+    private void validarTelefones(List<Telefone> telefones) {
+        validarNaoNulo(telefones, telefonesObrigatorios());
+        validarColecaoNaoVazia(telefones, telefonesVazios());
+        validarElementosNaoNulos(telefones, telefoneNulo());
+    }
+
+    private List<Telefone> copiarTelefones(List<Telefone> telefones) {
+        return new ArrayList<>(telefones);
     }
 
     public Set<String> getAtividades() {
-        return new HashSet<>(atividades);
+        return Set.copyOf(atividades);
     }
 
-    public void setAtividades(Set<String> atividades) {
-        this.atividades = atividades == null ? new HashSet<>() : new HashSet<>(atividades);
+    public boolean adicionarAtividade(String atividade) {
+        validarTextoObrigatorio(atividade, atividadeObrigatoria());
+        return atividades.add(atividade);
+    }
+
+    public boolean removerAtividade(String atividade) {
+        validarTextoObrigatorio(atividade, atividadeObrigatoria());
+        return atividades.remove(atividade);
     }
 
     public Endereco getEndereco() {
@@ -100,24 +154,23 @@ public class Empresa {
     }
 
     public void setEndereco(Endereco endereco) {
+        validarNaoNulo(endereco, enderecoObrigatorio());
         this.endereco = endereco;
-    }
-
-    public Auditoria getAuditoria() {
-        return auditoria;
-    }
-
-    public void setAuditoria(Auditoria auditoria) {
-        this.auditoria = auditoria;
     }
 
     @Override
     public boolean equals(Object objeto) {
-        if (this == objeto) return true;
-        if (objeto == null || getClass() != objeto.getClass()) return false;
-        Empresa outro = (Empresa) objeto;
-        // CNPJ não informado não identifica empresas distintas como iguais.
-        return cnpj != null && cnpj.equals(outro.cnpj);
+        if (this == objeto) {
+            return true;
+        }
+        if (estaNulo(objeto) || !saoIguais(getClass(), objeto.getClass())) {
+            return false;
+        }
+        return possuiMesmoCnpj((Empresa) objeto);
+    }
+
+    private boolean possuiMesmoCnpj(Empresa outro) {
+        return naoEstaNulo(cnpj) && saoIguais(cnpj, outro.cnpj);
     }
 
     @Override
@@ -127,26 +180,19 @@ public class Empresa {
 
     @Override
     public String toString() {
-        return new StringBuilder(EmpresaConstants.TOSTRING_INICIO)
-                .append(EmpresaConstants.TOSTRING_CNPJ)
-                .append(cnpj)
-                .append(EmpresaConstants.TOSTRING_RAZAOSOCIAL)
-                .append(razaoSocial)
-                .append(EmpresaConstants.TOSTRING_CAPITALSOCIAL)
-                .append(capitalSocial)
-                .append(EmpresaConstants.TOSTRING_DATAFUNDACAO)
-                .append(dataFundacao)
-                .append(EmpresaConstants.TOSTRING_ATIVA)
-                .append(ativa)
-                .append(EmpresaConstants.TOSTRING_TELEFONES)
-                .append(telefones)
-                .append(EmpresaConstants.TOSTRING_ATIVIDADES)
-                .append(atividades)
-                .append(EmpresaConstants.TOSTRING_ENDERECO)
-                .append(endereco)
-                .append(ComumConstants.TOSTRING_AUDITORIA)
-                .append(auditoria)
-                .append(ComumConstants.TOSTRING_FIM)
-                .toString();
+        StringBuilder texto = new StringBuilder(toStringInicio());
+        anexarCamposEmpresa(texto);
+        return finalizarToStringComAuditoria(texto);
+    }
+
+    private void anexarCamposEmpresa(StringBuilder texto) {
+        anexarCampo(texto, toStringCnpj(), cnpj);
+        anexarCampo(texto, toStringRazaoSocial(), razaoSocial);
+        anexarCampo(texto, toStringCapitalSocial(), capitalSocial);
+        anexarCampo(texto, toStringDataFundacao(), dataFundacao);
+        anexarCampo(texto, toStringAtiva(), ativa);
+        anexarCampo(texto, toStringTelefones(), telefones);
+        anexarCampo(texto, toStringAtividades(), atividades);
+        anexarCampo(texto, toStringEndereco(), endereco);
     }
 }

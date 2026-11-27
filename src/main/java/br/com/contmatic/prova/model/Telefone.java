@@ -1,25 +1,37 @@
 package br.com.contmatic.prova.model;
 
-import br.com.contmatic.prova.constants.TelefoneConstants;
-import br.com.contmatic.prova.constants.ComumConstants;
-import br.com.contmatic.prova.util.ValidacaoUtil;
+import static br.com.contmatic.prova.constants.ComumConstants.numeroObrigatorio;
+import static br.com.contmatic.prova.constants.ComumConstants.toStringNumero;
+import static br.com.contmatic.prova.constants.TelefoneConstants.dddInvalido;
+import static br.com.contmatic.prova.constants.TelefoneConstants.dddObrigatorio;
+import static br.com.contmatic.prova.constants.TelefoneConstants.numeroInvalido;
+import static br.com.contmatic.prova.constants.TelefoneConstants.padraoDdd;
+import static br.com.contmatic.prova.constants.TelefoneConstants.padraoNumero;
+import static br.com.contmatic.prova.constants.TelefoneConstants.toStringDdd;
+import static br.com.contmatic.prova.constants.TelefoneConstants.toStringInicio;
+import static br.com.contmatic.prova.util.ValidacaoUtil.estaNulo;
+import static br.com.contmatic.prova.util.ValidacaoUtil.saoIguais;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarFormato;
+import static br.com.contmatic.prova.util.ValidacaoUtil.validarTextoObrigatorio;
 
 import java.util.Objects;
 
-public class Telefone {
+public class Telefone extends Auditoria {
     private String ddd;
     private String numero;
-    private Auditoria auditoria;
 
     public String getDdd() {
         return ddd;
     }
 
     public void setDdd(String ddd) {
-        ValidacaoUtil.exigirTexto(ddd, TelefoneConstants.DDD_OBRIGATORIO);
-        ValidacaoUtil.exigirFormato(
-                ddd, TelefoneConstants.PADRAO_DDD, TelefoneConstants.DDD_INVALIDO);
+        validarDdd(ddd);
         this.ddd = ddd;
+    }
+
+    private void validarDdd(String ddd) {
+        validarTextoObrigatorio(ddd, dddObrigatorio());
+        validarFormato(ddd, padraoDdd(), dddInvalido());
     }
 
     public String getNumero() {
@@ -27,26 +39,28 @@ public class Telefone {
     }
 
     public void setNumero(String numero) {
-        ValidacaoUtil.exigirTexto(numero, ComumConstants.NUMERO_OBRIGATORIO);
-        ValidacaoUtil.exigirFormato(
-                numero, TelefoneConstants.PADRAO_NUMERO, TelefoneConstants.NUMERO_INVALIDO);
+        validarNumero(numero);
         this.numero = numero;
     }
 
-    public Auditoria getAuditoria() {
-        return auditoria;
-    }
-
-    public void setAuditoria(Auditoria auditoria) {
-        this.auditoria = auditoria;
+    private void validarNumero(String numero) {
+        validarTextoObrigatorio(numero, numeroObrigatorio());
+        validarFormato(numero, padraoNumero(), numeroInvalido());
     }
 
     @Override
     public boolean equals(Object objeto) {
-        if (this == objeto) return true;
-        if (objeto == null || getClass() != objeto.getClass()) return false;
-        Telefone outro = (Telefone) objeto;
-        return Objects.equals(ddd, outro.ddd) && Objects.equals(numero, outro.numero);
+        if (this == objeto) {
+            return true;
+        }
+        if (estaNulo(objeto) || !saoIguais(getClass(), objeto.getClass())) {
+            return false;
+        }
+        return possuiMesmosCamposTelefone((Telefone) objeto);
+    }
+
+    private boolean possuiMesmosCamposTelefone(Telefone outro) {
+        return saoIguais(ddd, outro.ddd) && saoIguais(numero, outro.numero);
     }
 
     @Override
@@ -56,14 +70,13 @@ public class Telefone {
 
     @Override
     public String toString() {
-        return new StringBuilder(TelefoneConstants.TOSTRING_INICIO)
-                .append(TelefoneConstants.TOSTRING_DDD)
-                .append(ddd)
-                .append(ComumConstants.TOSTRING_NUMERO)
-                .append(numero)
-                .append(ComumConstants.TOSTRING_AUDITORIA)
-                .append(auditoria)
-                .append(ComumConstants.TOSTRING_FIM)
-                .toString();
+        StringBuilder texto = new StringBuilder(toStringInicio());
+        anexarCamposTelefone(texto);
+        return finalizarToStringComAuditoria(texto);
+    }
+
+    private void anexarCamposTelefone(StringBuilder texto) {
+        anexarCampo(texto, toStringDdd(), ddd);
+        anexarCampo(texto, toStringNumero(), numero);
     }
 }
