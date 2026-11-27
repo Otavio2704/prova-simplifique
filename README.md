@@ -1,101 +1,66 @@
-# Prova 01 — Modelagem de Empresa
+# Modelagem de Empresa - Academia Simplifique
 
-Este projeto foi desenvolvido para a Prova 01, com o objetivo de modelar o domínio de uma empresa e criar testes unitários para verificar o comportamento das classes.
+Projeto Java com Maven que modela o domínio de empresa e valida suas regras por meio de testes unitários em memória.
 
-É um projeto Java simples, organizado com Maven. Não possui interface, servidor ou banco de dados: os testes criam os objetos em memória e verificam os resultados das operações.
+## Tecnologias
 
-## Tecnologias utilizadas
+* **Java 25**
+* **Maven**
+* **JUnit 5** e **Hamcrest**
+* **JaCoCo** (relatório de cobertura)
 
-* **Java**, com compilação configurada para a versão 25;
-* **Maven**, para gerenciar dependências, compilar e executar os testes;
-* **JUnit 5 e Hamcrest**, para os testes e suas verificações;
-* **JaCoCo**, para gerar o relatório de cobertura.
-
-## Organização do projeto
-
-O pacote base é `br.com.contmatic.prova`:
+## Organização
 
 ```text
-src/main/java
-└── br.com.contmatic.prova
-    ├── model       Classes do domínio
-    ├── util        Validações
-    └── constants   Mensagens e valores fixos
+src/main/java/br/com/contmatic/prova
+├── constants   Métodos estáticos de textos, padrões e mensagens
+├── util        Validações com java.util.Objects, CPF e CNPJ
+└── model       Auditoria, Empresa, Endereco e Telefone
 
-src/test/java       Testes unitários e suíte
-pom.xml             Configuração do Maven
+src/test/java/br/com/contmatic/prova
+├── SuiteCompleta.java
+└── model
+    ├── AuditoriaTest.java
+    ├── EmpresaTest.java
+    ├── EnderecoTest.java
+    └── TelefoneTest.java
 ```
 
-A pasta `target` é gerada pelo Maven e contém, entre outros arquivos, os resultados dos testes e o relatório de cobertura.
+## Modelagem e Herança
 
-## Modelagem
+* **`Auditoria`**: classe base herdada (`extends Auditoria`) por `Empresa`, `Endereco` e `Telefone`. Armazena `criadoPor`, `dataHoraCriacao`, `alteradoPor` e `dataHoraAlteracao`.
+* **`Empresa`**: CNPJ, razão social, capital social, data de fundação, situação (`ativa`), telefones (`List<Telefone>`), atividades (`Set<String>`) e endereço (`Endereco`).
+* **`Endereco`**: logradouro, número, cidade, estado (UF) e CEP.
+* **`Telefone`**: DDD e número.
 
-O pacote `model` contém quatro classes:
-
-* **Empresa**: possui CNPJ, razão social, capital social, data de fundação, situação, telefones, atividades, endereço e auditoria. Telefones são uma lista; atividades são um conjunto de descrições, sem duplicatas. As duas coleções usam cópias defensivas superficiais.
-* **Endereco**: possui logradouro, número, cidade, estado, CEP e auditoria.
-* **Telefone**: possui DDD, número e auditoria.
-* **Auditoria**: registra o responsável e a data e hora de criação e alteração.
-
-Os atributos são privados e acessados por getters e setters. Foram utilizados, entre outros tipos, `String`, `BigDecimal`, `LocalDate`, `LocalDateTime`, `Boolean`, `List` e `Set`.
+O campo `atividades` (`Set<String>`) não possui setter para preservar o encapsulamento da coleção: o acesso ocorre via `getAtividades()` (cópia imutável) e a alteração via `adicionarAtividade` e `removerAtividade`. O campo `telefones` faz cópia defensiva na entrada e retorna lista imutável na saída.
 
 ## Validações
 
-As regras de validação estão separadas em classes utilitárias:
+* **`ValidacaoUtil`**: centraliza verificações com `java.util.Objects` (`isNull`, `nonNull`, `equals`), validações de `null`, vazio (`isEmpty`), branco (`isBlank`), maior/maior ou igual (`isGreaterThan`), igualdade, formato, datas e coleções.
+* **`CnpjUtil` / `CpfUtil` / `DigitoVerificadorUtil`**: validam formato, dígitos repetidos e dígitos verificadores. CNPJ numérico ou alfanumérico é normalizado sem pontuação e em maiúsculas.
+* **Regras nas models**: todos os campos obrigatórios rejeitam `null`, vazio ou em branco com `IllegalArgumentException`, preservando o valor anterior em caso de erro.
+  * **Fundação**: não nula e não futura.
+  * **Auditoria**: datas não nulas e alteração igual ou posterior à criação (em qualquer ordem de preenchimento).
+  * **Capital social**: não nulo e maior ou igual a zero.
+  * **Telefones**: lista não nula, não vazia e sem elementos nulos.
+  * **Estado / CEP / DDD / Telefone**: UF brasileira (convertida para maiúsculas), CEP com 8 dígitos (com ou sem hífen), DDD com 2 dígitos e telefone com 8 ou 9 dígitos (com ou sem hífen).
 
-* **`ValidacaoUtil`**: verifica texto obrigatório, valores decimais, formatos, datas e elementos nulos em listas.
-* **`CpfUtil`**: valida o formato e os dígitos verificadores do CPF.
-* **`CnpjUtil`**: normaliza e valida o formato e os dígitos verificadores do CNPJ.
-* **`DigitoVerificadorUtil`**: cálculo interno compartilhado pelos validadores de CPF e CNPJ.
+## Igualdade e `toString`
 
-Por exemplo, ao informar uma razão social, o setter de `Empresa` chama `ValidacaoUtil`. Se o texto for nulo ou estiver em branco, uma `IllegalArgumentException` é lançada com a mensagem definida nas constantes. Caso contrário, o valor é guardado.
+* **`Empresa`**: `equals` e `hashCode` usam apenas o CNPJ normalizado; empresas sem CNPJ não são consideradas iguais entre si.
+* **`Endereco` e `Telefone`**: `equals` e `hashCode` comparam apenas os próprios atributos, ignorando os campos herdados de `Auditoria`.
+* **`Auditoria`**: compara os 4 campos de auditoria.
+* **`toString`**: implementado com `StringBuilder`, reaproveitando métodos auxiliares da classe base `Auditoria` para incluir os dados de auditoria nas subclasses.
 
-O CNPJ pode ser numérico ou alfanumérico, com ou sem a pontuação padrão. As letras são convertidas para maiúsculas e o valor é armazenado sem pontuação. O CPF é aceito sem pontuação. As validações não consultam a Receita Federal e não confirmam se um documento está cadastrado ou ativo.
+## Testes e Execução
 
-Além de rejeitar texto nulo ou em branco nos campos validados, o projeto aplica estas regras simples:
+Os testes estão centralizados em 5 arquivos (1 para cada model e `SuiteCompleta`), cobrindo regras de negócio, contratos de igualdade, utilitários e recursos do JUnit 5 (`@Nested`, `@ParameterizedTest`, `@TestFactory`, `@RepeatedTest`, `@Timeout`, `@Disabled`, `Assumptions`, entre outros).
 
-* **Fundação:** data nula ou até a data atual do sistema; datas futuras são rejeitadas.
-* **Auditoria:** se criação e alteração forem informadas, a alteração deve ser igual ou posterior à criação. As datas podem ser preenchidas em qualquer ordem e podem ser nulas.
-* **Estado:** sigla de uma UF brasileira; letras minúsculas são aceitas e armazenadas em maiúsculas.
-* **CEP:** oito dígitos, com ou sem hífen após os cinco primeiros; o formato informado é preservado.
-* **DDD:** dois dígitos. **Telefone:** oito ou nove dígitos, com ou sem hífen antes dos quatro últimos; o formato informado é preservado.
-* **Telefones:** a lista pode ser nula (tratada como vazia), mas seus elementos não podem ser nulos. Valores inválidos não substituem os anteriores.
-
-As validações de CEP, DDD e telefone verificam apenas o formato: não confirmam que o CEP ou DDD existe, nem a existência do telefone. Não cobrem números internacionais ou especiais.
-
-## Igualdade e auditoria
-
-Em `Empresa`, `equals` e `hashCode` utilizam o CNPJ normalizado. Assim, duas empresas com o mesmo CNPJ são consideradas iguais; objetos distintos sem CNPJ informado não são considerados iguais. Em `Endereco` e `Telefone`, a comparação considera os dados do endereço ou telefone, sem incluir a auditoria. Em `Auditoria`, considera os próprios campos de auditoria.
-
-A auditoria usa `LocalDateTime` para guardar data **e hora** de criação e alteração. Os valores são informados no objeto; o projeto não os preenche automaticamente.
-
-As classes de modelo também implementam `toString` com `StringBuilder`. Nas classes utilitárias e de constantes, não há sobrescritas de `equals`, `hashCode` ou `toString`: elas têm construtor privado e não são instanciadas no uso normal. Isso prioriza a orientação dos instrutores de remover métodos não utilizados; o enunciado pede esses métodos em todas as classes, portanto esta é uma exceção deliberada.
-
-## Testes
-
-Os testes verificam o armazenamento de dados, as validações e os contratos de igualdade. Eles incluem exemplos de `assertEquals`, `assertThat` com matcher e `assertThrows`.
-
-A classe `EmpresaTest` também demonstra a ordenação de testes, `@Timeout` e os métodos de preparação e finalização. Um teste permanece desativado com `@Disabled` e motivo, para demonstrar o recurso solicitado na atividade.
-
-A classe `SuiteCompleta` reúne os testes do pacote e pode ser executada separadamente.
-
-## Como executar
-
-É necessário um **JDK 25 ou superior**. O projeto foi verificado com Maven 3.10.1; essa versão não apresentou o aviso de depreciação interna observado com Maven 3.9.11 no Java 25. Com o Maven instalado, execute na pasta que contém o `pom.xml`:
+Para compilar, rodar os testes e gerar a cobertura com JDK 25+ e Maven:
 
 ```bash
 mvn clean verify
 ```
 
-No STS, clique com o botão direito no projeto → **Run As → Maven build...** e informe `clean verify` no campo **Goals**. O **Base directory** deve apontar para a pasta que contém o `pom.xml`.
-
-Para executar a suíte separadamente, clique com o botão direito em `SuiteCompleta` → **Run As → JUnit Test**.
-
-Após a execução do Maven, o relatório do JaCoCo fica em:
-
-```text
-target/site/jacoco/index.html
-```
-
-Abra o arquivo e selecione o pacote `br.com.contmatic.prova.model` para conferir a cobertura. A cobertura indica quais partes do código foram executadas, mas não garante, sozinha, que todos os cenários possíveis foram testados.
-
+O relatório do JaCoCo é gerado em `target/site/jacoco/index.html`.
