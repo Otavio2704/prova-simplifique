@@ -1,43 +1,50 @@
 package br.com.contmatic.prova.util;
 
-import br.com.contmatic.prova.constants.DocumentoConstants;
+import static br.com.contmatic.prova.constants.DocumentoConstants.barra;
+import static br.com.contmatic.prova.constants.DocumentoConstants.cnpjPesosPrimeiro;
+import static br.com.contmatic.prova.constants.DocumentoConstants.cnpjPesosSegundo;
+import static br.com.contmatic.prova.constants.DocumentoConstants.hifen;
+import static br.com.contmatic.prova.constants.DocumentoConstants.padraoCnpj;
+import static br.com.contmatic.prova.constants.DocumentoConstants.ponto;
+import static br.com.contmatic.prova.constants.DocumentoConstants.vazio;
+import static br.com.contmatic.prova.util.DigitoVerificadorUtil.temDigitosRepetidos;
+import static br.com.contmatic.prova.util.DigitoVerificadorUtil.temDigitosValidos;
+import static br.com.contmatic.prova.util.ValidacaoUtil.estaNulo;
+import static br.com.contmatic.prova.util.ValidacaoUtil.naoEstaNulo;
 
 import java.util.Locale;
 
 public final class CnpjUtil {
     private CnpjUtil() {}
 
-    /** Retorna o CNPJ sem pontuação, em maiúsculas; null indica formato inválido. */
-    public static String normalizar(String valor) {
-        if (valor == null || !valor.matches(DocumentoConstants.PADRAO_CNPJ)) {
+    public static String normalizarFormatoCnpj(String valor) {
+        if (!temFormatoCnpjValido(valor)) {
             return null;
         }
-        return removerPontuacao(valor).toUpperCase(Locale.ROOT);
+        return removerPontuacaoCnpj(valor).toUpperCase(Locale.ROOT);
     }
 
-    private static String removerPontuacao(String valor) {
-        return valor.replace(DocumentoConstants.PONTO, DocumentoConstants.VAZIO)
-                .replace(DocumentoConstants.BARRA, DocumentoConstants.VAZIO)
-                .replace(DocumentoConstants.HIFEN, DocumentoConstants.VAZIO);
+    public static boolean ehCnpjValido(String valor) {
+        return naoEstaNulo(normalizarCnpjValido(valor));
     }
 
-    public static boolean valido(String valor) {
-        return normalizarSeValido(valor) != null;
-    }
-
-    /** Retorna o CNPJ normalizado apenas se formato e dígitos forem válidos. */
-    public static String normalizarSeValido(String valor) {
-        String cnpj = normalizar(valor);
-        if (cnpj == null
-                || cnpj.matches(DocumentoConstants.PADRAO_DIGITOS_IGUAIS)
-                || !temDigitosValidos(cnpj)) {
+    public static String normalizarCnpjValido(String valor) {
+        String cnpj = normalizarFormatoCnpj(valor);
+        if (estaNulo(cnpj) || temDigitosRepetidos(cnpj) || !temDigitosVerificadoresValidos(cnpj)) {
             return null;
         }
         return cnpj;
     }
 
-    private static boolean temDigitosValidos(String cnpj) {
-        return DigitoVerificadorUtil.temDigitosValidos(
-                cnpj, DocumentoConstants.cnpjPesosPrimeiro(), DocumentoConstants.cnpjPesosSegundo());
+    private static boolean temFormatoCnpjValido(String valor) {
+        return naoEstaNulo(valor) && valor.matches(padraoCnpj());
+    }
+
+    private static String removerPontuacaoCnpj(String valor) {
+        return valor.replace(ponto(), vazio()).replace(barra(), vazio()).replace(hifen(), vazio());
+    }
+
+    private static boolean temDigitosVerificadoresValidos(String cnpj) {
+        return temDigitosValidos(cnpj, cnpjPesosPrimeiro(), cnpjPesosSegundo());
     }
 }
