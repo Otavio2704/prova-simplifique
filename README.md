@@ -1,4 +1,4 @@
-# Prova 01 — Modelagem de Empresa
+# Modelagem de Empresa - Academia Simplifique
 
 Este projeto foi desenvolvido para a Prova 01, com o objetivo de modelar o domínio de uma empresa e criar testes unitários para verificar o comportamento das classes.
 
